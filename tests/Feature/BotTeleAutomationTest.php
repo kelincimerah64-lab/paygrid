@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BotAttendance;
 use App\Models\BotTicket;
 use App\Services\BotTele\AutomationFlow;
+use App\Services\BotTele\TicketCards;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Collection;
@@ -293,6 +294,34 @@ class BotTeleAutomationTest extends TestCase
         $master = $this->sent('editMessageText')->sole();
         $this->assertSame(10, $master['message_id']);
         $this->assertStringContainsString("Status : 🟠\nPrevious PIC : Tech 702\nLast Update : Ticket dialihkan ke PIC karena investigasi belum dimulai.", $master['text']);
+    }
+
+    public function test_escalation_takes_the_idle_technician_off_shift(): void
+    {
+        $this->openTicket([
+            'status' => 'ASSIGNED', 'assignment_type' => 'AUTO', 'auto_assigned_at' => '2026-10-23 09:00:00',
+            'assigned_user_id' => 702, 'assigned_name' => 'Tech 702', 'auto_assigned_message_id' => 77,
+        ]);
+        $this->technician(702, ['active_ticket_id' => 'HGT-1']);
+        $this->technician(703);
+
+        $this->at('09:10:00');
+        $this->runBot('check-auto-assign-escalation');
+
+        $idle = BotAttendance::query()->where('user_id', 702)->sole();
+        $this->assertSame('TIDAK_HADIR', $idle->status);
+        $this->assertTrue((bool) $idle->expiry_notified);
+        // Still holds the ticket until the PIC takes over or it expires.
+        $this->assertSame('HGT-1', $idle->active_ticket_id);
+        $this->assertSame('HADIR', BotAttendance::query()->where('user_id', 703)->value('status'));
+
+        $notice = $this->sent('sendMessage')->firstWhere('chat_id', 702);
+        $this->assertSame(TicketCards::ATTENDANCE_IDLE_OFF, $notice['text']);
+
+        // Off shift: a new ticket that reaches auto-assign goes to the other technician.
+        $this->openTicket(['ticket_id' => 'HGT-2', 'created_at' => '2026-10-23 08:30:00', 'open_reminder_count' => 3]);
+        $this->runBot('check-open-ticket-reminders');
+        $this->assertSame(703, (int) BotTicket::findByTicketId('HGT-2')->assigned_user_id);
     }
 
     public function test_started_ticket_is_never_escalated(): void

@@ -101,6 +101,7 @@ class AutomationFlow extends Flow
             ]);
 
             $this->telegram->editMessageText($this->techChatId(), $ticket->cs_group_message_id, $this->cards->escalatedMaster($ticket), []);
+            $this->checkOutIdleTechnician($ticket->assigned_user_id, $at);
             $escalated++;
         }
 
@@ -233,6 +234,22 @@ class AutomationFlow extends Flow
         $ticket->update(['open_reminder_message_ids' => null, 'open_reminder_count' => 0, 'last_open_reminder_at' => null, 'updated_at' => $at]);
 
         return true;
+    }
+
+    /**
+     * Not in n8n: a technician who let an auto-assigned ticket escalate is taken off shift, so an account that is
+     * checked in but not working (e.g. after a demo) cannot keep receiving ticket after ticket until each one expires.
+     */
+    private function checkOutIdleTechnician(mixed $userId, string $at): void
+    {
+        $attendance = BotAttendance::query()->where('user_id', $userId)->where('status', 'HADIR')->first();
+        if (! $attendance) {
+            return;
+        }
+
+        // expiry_notified so the 8-hour expiry job does not message them a second time.
+        $attendance->update(['status' => 'TIDAK_HADIR', 'expiry_notified' => true, 'updated_at' => $at]);
+        $this->telegram->sendMessage($attendance->chat_id, TicketCards::ATTENDANCE_IDLE_OFF);
     }
 
     /** @return Collection<int, BotAttendance> technicians on shift: their `absen` is still within its 8 hours. */

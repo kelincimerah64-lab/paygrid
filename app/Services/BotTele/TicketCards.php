@@ -317,7 +317,9 @@ class TicketCards
     }
 
     /** absen_expired "TG - Notify Attendance Expired" */
-    public const ATTENDANCE_EXPIRED = "⏰ <b>MASA KEHADIRAN BERAKHIR</b>\n\nMasa kehadiran Anda selama <b>8 jam</b> telah berakhir.\n\n🔴 Status Anda sekarang: <b>TIDAK HADIR</b>\n\nAnda tidak akan menerima assignment ticket baru.\n\nSilakan lakukan <b>HADIR</b> kembali apabila Anda akan melanjutkan aktivitas.";
+    public const ATTENDANCE_IDLE_OFF = "⏸ <b>ABSEN DINONAKTIFKAN</b>\n\nTicket yang di-assign ke Anda tidak di-<b>Start Investigation</b> dalam 10 menit, sehingga dialihkan ke PIC.\n\n🔴 Status Anda sekarang: <b>TIDAK HADIR</b>\n\nAnda tidak akan menerima assignment ticket baru. Kirim <b>absen</b> lagi apabila Anda masih aktif.";
+
+    public const ATTENDANCE_EXPIRED ="⏰ <b>MASA KEHADIRAN BERAKHIR</b>\n\nMasa kehadiran Anda selama <b>8 jam</b> telah berakhir.\n\n🔴 Status Anda sekarang: <b>TIDAK HADIR</b>\n\nAnda tidak akan menerima assignment ticket baru.\n\nSilakan lakukan <b>HADIR</b> kembali apabila Anda akan melanjutkan aktivitas.";
 
     /** PayGrid_-_IP_Whitelist_WA_Approval "Build Info + Poll" (WhatsApp markdown, not HTML) */
     public static function waApprovalInfo(string $ticketNo, string $merchantGroup, string $reportedBy, string $merchantName, string $description): string
