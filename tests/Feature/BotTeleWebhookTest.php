@@ -251,15 +251,21 @@ class BotTeleWebhookTest extends TestCase
         $this->assertSame('Ticket '.$ticket->ticket_id.' sudah diambil oleh Tech User.', $this->sent('sendMessage')->last()['text']);
         $this->assertSame(self::TECH, (int) $ticket->refresh()->assigned_user_id);
 
-        // Only the assigned technician can start.
+        // Only the assigned technician can start; anyone else is told who has it.
         $this->click('progress_'.$ticket->ticket_id, 999, self::TECH_CHAT, $techCard);
         $this->assertSame('ASSIGNED', $ticket->refresh()->status);
+        $answer = $this->sent('answerCallbackQuery')->last();
+        $this->assertSame('cb'.$techCard, $answer['callback_query_id']);
+        $this->assertTrue($answer['show_alert']);
+        $this->assertSame('Tiket ini di-assign ke Tech User. Hanya PIC tiket ini yang bisa melanjutkan.', $answer['text']);
 
         $this->at('2026-10-23 09:10:00');
         $this->click('progress_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
         $ticket->refresh();
         $this->assertSame('ON_PROGRESS', $ticket->status);
         $this->assertSame('2026-10-23 09:10:00', $ticket->started_at);
+        // An accepted click only stops the spinner.
+        $this->assertSame(['callback_query_id' => 'cb'.$techCard], $this->sent('answerCallbackQuery')->last());
         $this->assertSame('2026-10-23 09:10:00', $ticket->assigned_at);
 
         $this->at('2026-10-23 10:00:00');
@@ -392,10 +398,11 @@ class BotTeleWebhookTest extends TestCase
         $this->assertSame('take_'.$ticket->ticket_id, $push['reply_markup']['inline_keyboard'][0][0]['callback_data']);
         $this->assertSame($this->nextMessageId, (int) $ticket->cs_group_message_id);
 
-        // Already decided: a second approve does nothing.
+        // Already decided: a second approve only stops the spinner.
         $calls = count(Http::recorded());
         $this->click('ipapprove_'.$ticket->ticket_id, 801, self::APPROVAL_CHAT, $approvalCard);
-        $this->assertCount($calls, Http::recorded());
+        $this->assertCount($calls + 1, Http::recorded());
+        $this->assertSame('answerCallbackQuery', basename(collect(Http::recorded())->last()[0]->url()));
     }
 
     public function test_ip_whitelist_rejection_asks_for_note_then_rejects(): void
@@ -483,7 +490,11 @@ class BotTeleWebhookTest extends TestCase
         $this->click('picprogress_HGT-20261023-2', 222, self::TECH_CHAT, 60);
 
         $this->assertSame(111, (int) BotTicket::findByTicketId('HGT-20261023-2')->assigned_user_id);
-        Http::assertNothingSent();
+        $this->assertSame(
+            [['callback_query_id' => 'cb60', 'text' => 'Tiket ini sudah tidak bisa diambil alih (status ASSIGNED).', 'show_alert' => true]],
+            $this->sent('answerCallbackQuery')->all(),
+        );
+        $this->assertCount(1, Http::recorded());
     }
 
     public function test_absen_checks_in_for_eight_hours_and_keeps_active_ticket(): void

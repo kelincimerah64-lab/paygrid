@@ -16,6 +16,7 @@ class BotTeleDispatcher
         private SupportFlow $support,
         private TicketFlow $tickets,
         private StaffFlow $staff,
+        private TelegramClient $telegram,
     ) {}
 
     public function handle(array $update): void
@@ -75,7 +76,8 @@ class BotTeleDispatcher
 
         $ticketId = $match['ticket_id'];
 
-        match ($match['route']) {
+        // Ticket actions return why a click was refused (null otherwise); the rest return nothing.
+        $refusal = match ($match['route']) {
             'ticket_dashboard', 'ticket_api', 'ticket_whitelist', 'ticket_other', 'ticket_create_user', 'ticket_reset_key' => $this->support->chooseCategory($u, $match['route']),
             'take' => $this->tickets->take($u, $ticketId),
             'reject' => $this->tickets->reject($u, $ticketId),
@@ -87,5 +89,8 @@ class BotTeleDispatcher
             'ipapprove' => $this->tickets->approveIp($u, $ticketId),
             'ipreject' => $this->tickets->askRejectionNote($u, $ticketId),
         };
+
+        // Without an answer Telegram keeps the button spinning and a refused click looks broken.
+        $this->telegram->answerCallbackQuery((string) $u['callback_query_id'], $refusal);
     }
 }

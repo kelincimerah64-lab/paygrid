@@ -29,6 +29,22 @@ abstract class Flow
         return (string) $ticket->assigned_user_id === (string) $u['user_id'];
     }
 
+    /** Why a technician's button click on $ticket is refused, or null when it may go on. */
+    protected function refusal(?BotTicket $ticket, array $u, string $requiredStatus): ?string
+    {
+        if (! $ticket) {
+            return 'Tiket tidak ditemukan.';
+        }
+        if ($ticket->status !== $requiredStatus) {
+            return 'Status tiket sekarang '.$ticket->status.', tombol ini sudah tidak berlaku.';
+        }
+        if (! $this->isAssignedTo($ticket, $u)) {
+            return 'Tiket ini di-assign ke '.($ticket->assigned_name ?: 'teknisi lain').'. Hanya PIC tiket ini yang bisa melanjutkan.';
+        }
+
+        return null;
+    }
+
     protected function techChatId(): mixed
     {
         return config('bottele.tech_chat_id');

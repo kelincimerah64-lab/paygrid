@@ -85,11 +85,11 @@ class TicketFlow extends Flow
     }
 
     /** "Extract Progress Ticket ID" -> "Status ASSIGNED" -> "IF - Correct Assigned CS" -> "GS - Update ON_PROGRESS" */
-    public function startInvestigation(array $u, string $ticketId): void
+    public function startInvestigation(array $u, string $ticketId): ?string
     {
         $ticket = BotTicket::findByTicketId($ticketId);
-        if (! $ticket || $ticket->status !== 'ASSIGNED' || ! $this->isAssignedTo($ticket, $u)) {
-            return;
+        if ($refusal = $this->refusal($ticket, $u, 'ASSIGNED')) {
+            return $refusal;
         }
 
         $now = BotTime::nowString();
@@ -100,12 +100,14 @@ class TicketFlow extends Flow
         $this->telegram->editMessageText($this->techChatId(), $ticket->cs_group_message_id, $this->cards->techProgressGroup($ticket), []);
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantProgress($ticket));
         $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->merchantProgress($ticket), TicketCards::actionKeyboard($ticketId));
+
+        return null;
     }
 
     /** "Extract Update Ticket ID" -> "SET - CS Update Session" -> "TG - Notify Merchant ON_PROGRESS1" */
-    public function askUpdate(array $u, string $ticketId): void
+    public function askUpdate(array $u, string $ticketId): ?string
     {
-        $this->askForText($u, $ticketId, 'WAITING_CS_UPDATE', 'CS_UPDATE', fn (BotTicket $t): string => $this->cards->updatePrompt($t));
+        return $this->askForText($u, $ticketId, 'WAITING_CS_UPDATE', 'CS_UPDATE', fn (BotTicket $t): string => $this->cards->updatePrompt($t));
     }
 
     /** "Build CS Update" -> update last_update -> refresh the three cards. */
@@ -128,11 +130,11 @@ class TicketFlow extends Flow
     }
 
     /** "Extract Resolve Ticket ID" -> "ON_PROGRESS" -> "IF - Resolve By Assigned CS" -> "Build Direct Resolution" */
-    public function resolve(array $u, string $ticketId): void
+    public function resolve(array $u, string $ticketId): ?string
     {
         $ticket = BotTicket::findByTicketId($ticketId);
-        if (! $ticket || $ticket->status !== 'ON_PROGRESS' || ! $this->isAssignedTo($ticket, $u)) {
-            return;
+        if ($refusal = $this->refusal($ticket, $u, 'ON_PROGRESS')) {
+            return $refusal;
         }
 
         $now = BotTime::nowString();
@@ -147,12 +149,14 @@ class TicketFlow extends Flow
 
         $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techResolved($ticket), []);
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantResolved($ticket));
+
+        return null;
     }
 
     /** "Extract Failed Ticket ID" -> "SET - Failed Session" -> "TG - Notify Merchant SOLVE1" */
-    public function askFailedReason(array $u, string $ticketId): void
+    public function askFailedReason(array $u, string $ticketId): ?string
     {
-        $this->askForText($u, $ticketId, 'WAITING_FAILED_REASON', 'FAILED', fn (BotTicket $t): string => $this->cards->failedPrompt($t));
+        return $this->askForText($u, $ticketId, 'WAITING_FAILED_REASON', 'FAILED', fn (BotTicket $t): string => $this->cards->failedPrompt($t));
     }
 
     /** "Build Failed Result" -> "Calculate SLA1" -> "GS - Mark RESOLVED1" (which really sets FAILED). */
@@ -183,7 +187,7 @@ class TicketFlow extends Flow
     }
 
     /** "Extract PIC Progress Ticket ID" -> "IF - PIC Can Take Over?" -> "GS - PIC Take Over Ticket" */
-    public function picTakeOver(array $u, string $ticketId): void
+    public function picTakeOver(array $u, string $ticketId): ?string
     {
         $ticket = BotTicket::findByTicketId($ticketId);
         $canTakeOver = $ticket
@@ -193,7 +197,7 @@ class TicketFlow extends Flow
             && trim((string) $ticket->started_at) === '';
 
         if (! $canTakeOver) {
-            return;
+            return $ticket ? 'Tiket ini sudah tidak bisa diambil alih (status '.$ticket->status.').' : 'Tiket tidak ditemukan.';
         }
 
         $previousTechnician = $ticket->assigned_user_id;
@@ -211,6 +215,8 @@ class TicketFlow extends Flow
         $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->picClicked($ticket), TicketCards::actionKeyboard($ticketId));
         $this->telegram->editMessageText($this->techChatId(), $ticket->cs_group_message_id, $this->cards->picGroup($ticket), []);
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->picMerchant($ticket));
+
+        return null;
     }
 
     /** "Extract IP Approval Ticket ID" -> "IF - IP Still Waiting Approval?" -> "Build Direct IP Approval" */
@@ -286,17 +292,19 @@ class TicketFlow extends Flow
     }
 
     /** Shared by Send Update and Failed: only the assigned technician of an ON_PROGRESS ticket gets the prompt. */
-    private function askForText(array $u, string $ticketId, string $state, string $category, \Closure $prompt): void
+    private function askForText(array $u, string $ticketId, string $state, string $category, \Closure $prompt): ?string
     {
         $ticket = BotTicket::findByTicketId($ticketId);
-        if (! $ticket || $ticket->status !== 'ON_PROGRESS' || ! $this->isAssignedTo($ticket, $u)) {
-            return;
+        if ($refusal = $this->refusal($ticket, $u, 'ON_PROGRESS')) {
+            return $refusal;
         }
 
         $session = $this->rememberPending($u, $ticket, $state, $category);
         $promptId = $this->telegram->sendMessage($u['chat_id'], $prompt($ticket));
         // Kept so the prompt can be deleted with the technician's reply, leaving only the ticket card.
         $session->update(['support_prompt_message_id' => $promptId]);
+
+        return null;
     }
 
     /** Clears the "please type ..." prompt and the technician's reply once the answer is handled. */

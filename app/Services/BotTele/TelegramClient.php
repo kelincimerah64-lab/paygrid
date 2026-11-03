@@ -86,6 +86,21 @@ class TelegramClient
         }
     }
 
+    /** Stops the button's loading spinner; with $alert the clicker also sees it as a popup. */
+    public function answerCallbackQuery(string $callbackQueryId, ?string $alert = null): void
+    {
+        if ($callbackQueryId === '') {
+            return;
+        }
+
+        $payload = ['callback_query_id' => $callbackQueryId];
+        if ($alert !== null) {
+            $payload += ['text' => $alert, 'show_alert' => true];
+        }
+
+        $this->call('answerCallbackQuery', $payload);
+    }
+
     /** Long-poll for local testing (bottele:poll). Only works while the bot has no webhook set. */
     public function getUpdates(int $offset, int $waitSeconds): ?array
     {
