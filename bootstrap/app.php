@@ -72,6 +72,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->withoutOverlapping(2)
                 ->runInBackground();
         }
+
+        $schedule->command('bottele:health-check')
+            ->hourly()
+            ->withoutOverlapping(10)
+            ->runInBackground();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Restricted to Cloudflare's published edge ranges (cloudflare.com/ips) -

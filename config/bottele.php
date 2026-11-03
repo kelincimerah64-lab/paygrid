@@ -29,6 +29,9 @@ return [
     // Leave empty in production to keep handling every OPEN ticket, as n8n did.
     'automation_since' => env('BOTTELE_AUTOMATION_SINCE'),
 
+    // Private chat (a user id) that bottele:health-check reports problems to every hour; empty = off.
+    'health_report_chat_id' => env('BOTTELE_HEALTH_REPORT_CHAT_ID'),
+
     // WhatsApp (WAHA) approval poll for IP Whitelist tickets created on the PayGrid web.
     // Defaults reuse the WAHA server PayGrid already talks to for WA tickets.
     'waha' => [
