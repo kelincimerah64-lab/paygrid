@@ -428,6 +428,11 @@ class BotTeleWebhookTest extends TestCase
         $this->assertSame(collect([$approvalCard, $promptId, $noteId])->sort()->values()->all(), $approvalDeleted);
         $this->assertTrue($this->sent('deleteMessage')->contains(fn (array $p): bool => $p['chat_id'] === self::MERCHANT_CHAT && $p['message_id'] === (int) $ticket->merchant_message_id));
         $this->assertFalse($this->sent('editMessageText')->contains('message_id', $approvalCard));
+
+        // The merchant is told why, with the note escaped like any other card text.
+        $notice = $this->sent('sendMessage')->last();
+        $this->assertSame(self::MERCHANT_CHAT, $notice['chat_id']);
+        $this->assertSame('<b>'.$ticket->ticket_id."</b>\nTiket ditolak.\nAlasan : IP bukan static", $notice['text']);
     }
 
     public function test_rejecting_an_approved_ticket_also_deletes_its_approval_card(): void

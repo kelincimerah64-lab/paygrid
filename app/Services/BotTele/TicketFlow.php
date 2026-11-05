@@ -301,8 +301,9 @@ class TicketFlow extends Flow
             'updated_at' => $now,
         ]);
 
-        // The note stays in approval_note; nothing about the rejected ticket stays in Telegram.
+        // Only this short notice stays in Telegram, so the merchant learns why the ticket is gone.
         $this->deleteCards($ticket);
+        $this->telegram->sendMessage($ticket->source_chat_id, $this->cards->rejectedNotice($ticket));
         $session->delete();
         $this->deletePromptAndReply($u, $session);
     }

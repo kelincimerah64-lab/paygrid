@@ -241,6 +241,12 @@ class TicketCards
         return '<b>'.$t->ticket_id."</b>\nPlease type the rejection reason.";
     }
 
+    /** Not in n8n: sent to the merchant after the rejected ticket's cards are deleted. */
+    public function rejectedNotice(BotTicket $t): string
+    {
+        return '<b>'.self::e($t->ticket_id)."</b>\nTiket ditolak.\nAlasan : ".self::e($t->approval_note);
+    }
+
     /** "TG - Send Check Ticket Card" */
     public function checkTicket(BotTicket $t, int $waitingMinutes): string
     {
