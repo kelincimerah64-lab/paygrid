@@ -413,17 +413,34 @@ class BotTeleWebhookTest extends TestCase
         $this->click('ipreject_'.$ticket->ticket_id, 801, self::APPROVAL_CHAT, $approvalCard);
         $this->assertSame('WAITING_IP_REJECTION_NOTE', BotSession::for(801, self::APPROVAL_CHAT)->state);
         $this->assertSame('<b>'.$ticket->ticket_id."</b>\nPlease type the rejection reason.", $this->sent('sendMessage')->last()['text']);
+        $promptId = $this->nextMessageId;
 
-        $this->message('IP bukan static', 801, self::APPROVAL_CHAT);
+        $noteId = $this->message('IP bukan static', 801, self::APPROVAL_CHAT);
 
         $ticket->refresh();
         $this->assertSame('REJECTED', $ticket->status);
         $this->assertSame('REJECTED', $ticket->approval_status);
         $this->assertSame('IP bukan static', $ticket->approval_note);
         $this->assertNull(BotSession::for(801, self::APPROVAL_CHAT));
-        $approvalEdit = $this->sent('editMessageText')->firstWhere('message_id', $approvalCard);
-        $this->assertStringContainsString('Rejection Note : IP bukan static', $approvalEdit['text']);
-        $this->assertArrayNotHasKey('reply_markup', $approvalEdit);
+
+        // Nothing stays behind: approval card, prompt and note, and the merchant's card are all deleted.
+        $approvalDeleted = $this->sent('deleteMessage')->where('chat_id', self::APPROVAL_CHAT)->pluck('message_id')->sort()->values()->all();
+        $this->assertSame(collect([$approvalCard, $promptId, $noteId])->sort()->values()->all(), $approvalDeleted);
+        $this->assertTrue($this->sent('deleteMessage')->contains(fn (array $p): bool => $p['chat_id'] === self::MERCHANT_CHAT && $p['message_id'] === (int) $ticket->merchant_message_id));
+        $this->assertFalse($this->sent('editMessageText')->contains('message_id', $approvalCard));
+    }
+
+    public function test_rejecting_an_approved_ticket_also_deletes_its_approval_card(): void
+    {
+        $ticket = $this->openTicket('ticket_whitelist', 'Whitelist 1.2.3.4');
+        $approvalCard = (int) $ticket->approval_group_message_id;
+        $this->click('ipapprove_'.$ticket->ticket_id, 801, self::APPROVAL_CHAT, $approvalCard);
+        $techCard = (int) $ticket->refresh()->cs_group_message_id;
+
+        $this->click('reject_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+
+        $this->assertSame('REJECTED', $ticket->refresh()->status);
+        $this->assertSame([$approvalCard], $this->sent('deleteMessage')->where('chat_id', self::APPROVAL_CHAT)->pluck('message_id')->all());
     }
 
     public function test_reset_merchant_key_waits_for_approval_like_ip_whitelist(): void

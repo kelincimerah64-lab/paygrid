@@ -241,18 +241,6 @@ class TicketCards
         return '<b>'.$t->ticket_id."</b>\nPlease type the rejection reason.";
     }
 
-    /** "TG - Edit IP Approval Rejected" */
-    public function ipRejectedApprovalCard(BotTicket $t): string
-    {
-        return $this->card($t, self::FAILED, group: true, reporter: 'plain', tail: ['Approval : Rejected', 'Rejected By : '.self::e($t->approval_by_name), 'Rejection Note : '.self::e($t->approval_note)]);
-    }
-
-    /** "TG - Edit Merchant IP Rejected" */
-    public function ipRejectedMerchant(BotTicket $t): string
-    {
-        return $this->card($t, self::FAILED, group: false, reporter: 'plain', tail: ['Approval : Rejected', 'Rejection Note : '.self::e($t->approval_note)]);
-    }
-
     /** "TG - Send Check Ticket Card" */
     public function checkTicket(BotTicket $t, int $waitingMinutes): string
     {

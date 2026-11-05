@@ -76,12 +76,27 @@ class TicketFlow extends Flow
         }
 
         $this->telegram->deleteMessage($u['chat_id'], $u['message_id']);
-        foreach (array_diff(array_filter([(int) $ticket->cs_group_message_id, ...$this->reminderIds($ticket)]), [(int) $u['message_id']]) as $messageId) {
+        $this->deleteCards($ticket, [(int) $u['message_id']]);
+    }
+
+    /**
+     * Every message a rejected ticket left behind: tech group card, reminders and screenshot, merchant card and
+     * screenshot, approval card. Shared by each way of rejecting, so no card keeps showing its buttons.
+     *
+     * @param  list<int>  $alreadyDeleted  tech group messages the caller removed itself
+     */
+    public function deleteCards(BotTicket $ticket, array $alreadyDeleted = []): void
+    {
+        foreach (array_diff(array_unique(array_filter([(int) $ticket->cs_group_message_id, ...$this->reminderIds($ticket)])), $alreadyDeleted) as $messageId) {
             $this->telegram->deleteMessage($this->techChatId(), $messageId);
         }
         $this->telegram->deleteMessage($this->techChatId(), $ticket->tech_photo_message_id);
         $this->telegram->deleteMessage($ticket->source_chat_id, $ticket->merchant_message_id);
         $this->telegram->deleteMessage($ticket->source_chat_id, $ticket->merchant_photo_message_id);
+        // Tickets from the web hold a WhatsApp poll id here instead of a Telegram message id.
+        if (is_numeric($ticket->approval_group_message_id)) {
+            $this->telegram->deleteMessage(config('bottele.ip_approval_chat_id'), (int) $ticket->approval_group_message_id);
+        }
     }
 
     /** "Extract Progress Ticket ID" -> "Status ASSIGNED" -> "IF - Correct Assigned CS" -> "GS - Update ON_PROGRESS" */
@@ -262,8 +277,9 @@ class TicketFlow extends Flow
             return;
         }
 
-        $this->rememberPending($u, $ticket, 'WAITING_IP_REJECTION_NOTE', $ticket->category);
-        $this->telegram->sendMessage($u['chat_id'], $this->cards->rejectionPrompt($ticket));
+        $session = $this->rememberPending($u, $ticket, 'WAITING_IP_REJECTION_NOTE', $ticket->category);
+        $promptId = $this->telegram->sendMessage($u['chat_id'], $this->cards->rejectionPrompt($ticket));
+        $session->update(['support_prompt_message_id' => $promptId]);
     }
 
     /** "Build IP Rejection Result" -> "IF - IP Ticket Still Waiting For Rejection" -> "GS - Reject IP Ticket" */
@@ -285,10 +301,10 @@ class TicketFlow extends Flow
             'updated_at' => $now,
         ]);
 
-        // No reply_markup, so Telegram drops the Approve/Reject buttons.
-        $this->telegram->editMessageText($session->resolve_chat_id, $session->resolve_message_id, $this->cards->ipRejectedApprovalCard($ticket));
-        $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->ipRejectedMerchant($ticket));
+        // The note stays in approval_note; nothing about the rejected ticket stays in Telegram.
+        $this->deleteCards($ticket);
         $session->delete();
+        $this->deletePromptAndReply($u, $session);
     }
 
     /** Shared by Send Update and Failed: only the assigned technician of an ON_PROGRESS ticket gets the prompt. */
