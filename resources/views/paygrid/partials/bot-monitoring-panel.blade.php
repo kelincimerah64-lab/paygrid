@@ -36,8 +36,32 @@
     </section>
 @endif
 
-@php($botResolvedPct = ($bm['kpis']['total'] ?? 0) > 0 ? round((($bm['kpis']['resolved'] ?? 0) / $bm['kpis']['total']) * 100) : 0)
-@php($botFailedPct = ($bm['kpis']['total'] ?? 0) > 0 ? round((($bm['kpis']['failed'] ?? 0) / $bm['kpis']['total']) * 100) : 0)
+@php($shifts = $bm['shifts'] ?? [])
+<section class="card qris-panel section">
+    <div class="qris-toolbar"><h2>Data Shift Tech Support</h2><span class="badge ok">{{ collect($shifts)->where('on_shift', true)->count() }} on shift</span></div>
+    <p class="muted" style="margin:0 0 8px">Shift dihitung 8 jam sejak teknisi kirim <strong>absen</strong> ke bot. Setelah 8 jam, teknisi otomatis tidak on shift.</p>
+    <div class="table-wrap">
+        <table class="table qris-table">
+            <thead><tr><th>Teknisi</th><th>Status</th><th>Mulai Shift</th><th>Selesai Shift</th><th>Tiket Dipegang</th></tr></thead>
+            <tbody>
+            @forelse($shifts as $shift)
+                <tr>
+                    <td><strong>{{ $shift['name'] }}</strong>@if($shift['is_leader']) <span class="badge">Leader</span>@endif<br><span class="muted">{{ $shift['username'] ? '@'.$shift['username'] : ($shift['check_in_at'] ? '-' : 'Belum pernah absen') }}</span></td>
+                    <td><span class="badge {{ $shift['on_shift'] ? 'ok' : '' }}">{{ $shift['on_shift'] ? 'On shift' : 'Off' }}</span></td>
+                    <td>{{ $shift['check_in_at']?->format('d/m/y H.i') ? $shift['check_in_at']->format('d/m/y H.i').' WIB' : '-' }}</td>
+                    <td>{{ $shift['ends_at']?->format('d/m/y H.i') ? $shift['ends_at']->format('d/m/y H.i').' WIB' : '-' }}</td>
+                    <td>{{ $shift['on_shift'] && $shift['active_ticket_id'] ? $shift['active_ticket_id'] : '-' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="empty">Daftar teknisi belum diisi dan belum ada yang absen ke bot.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@php($botResolvedPct = ($bm['kpis']['total'] ?? 0) > 0 ? number_format((($bm['kpis']['resolved'] ?? 0) / $bm['kpis']['total']) * 100, 3, ',', '.') : number_format(0, 3, ',', '.'))
+@php($botFailedPct = ($bm['kpis']['total'] ?? 0) > 0 ? number_format((($bm['kpis']['failed'] ?? 0) / $bm['kpis']['total']) * 100, 3, ',', '.') : number_format(0, 3, ',', '.'))
 @if($bm['error'])
     <div class="status-banner"><span class="badge danger">{{ $bm['error'] }}</span></div>
 @else
@@ -70,7 +94,7 @@
                         <td><strong>{{ $t['ticket_id'] ?? '-' }}</strong><br><span class="muted">{{ ! empty($t['has_attachment']) ? 'Ada lampiran' : 'Tanpa lampiran' }}</span></td>
                         <td><strong>{{ ($t['requester_name'] ?? null) ?: '-' }}</strong><br><span class="muted">{{ ! empty($t['requester_username']) ? '@'.$t['requester_username'] : '-' }}</span></td>
                         <td>{{ ($t['category'] ?? null) ?: '-' }}</td>
-                        <td><span class="badge {{ $botStatusBadge($status) }}">{{ $status ?: '-' }}</span></td>
+                        <td><span class="badge {{ ! empty($t['approved_not_taken']) ? 'info' : $botStatusBadge($status) }}">{{ ($t['status_label'] ?? $status) ?: '-' }}</span>@if(! empty($t['approved_not_taken']))<br><span class="muted">Approved by {{ ($t['approval_by_name'] ?? null) ?: '-' }}</span>@endif</td>
                         <td>{{ ($t['assigned_name'] ?? null) ?: '-' }}</td>
                         <td><strong>{{ $t['total_resolution_minutes'] ?? '-' }} min</strong><br><span class="muted">Pickup {{ $t['pickup_minutes'] ?? '-' }} / Handling {{ $t['handling_minutes'] ?? '-' }}</span></td>
                         <td class="time-cell">{{ $t['created_at']?->format('d/m/y') ?? '-' }}<span>{{ $t['created_at']?->format('H.i') ? $t['created_at']?->format('H.i').' WIB' : '-' }}</span></td>
@@ -90,7 +114,7 @@
                     <tr class="bot-detail-row" id="{{ $ticketModalId }}" hidden>
                         <td colspan="9">
                             <div class="bot-detail-card">
-                                <div class="qris-toolbar"><div><h3>Detail Ticket {{ $t['ticket_id'] ?? '-' }}</h3><p class="muted" style="margin:4px 0 0">Semua kolom dari Google Sheet ditampilkan di sini.</p></div><button class="btn compact-btn bot-detail-close" type="button" data-bot-detail="{{ $ticketModalId }}">Tutup</button></div>
+                                <div class="qris-toolbar"><div><h3>Detail Ticket {{ $t['ticket_id'] ?? '-' }}</h3><p class="muted" style="margin:4px 0 0">Semua kolom ticket bot ditampilkan di sini.</p></div><button class="btn compact-btn bot-detail-close" type="button" data-bot-detail="{{ $ticketModalId }}">Tutup</button></div>
                                 <div class="approval-detail-grid">
                                     @foreach($t['sheet_fields'] ?? [] as $field)
                                         <div class="fee-pill"><span>{{ $field['label'] }}</span><strong class="truncate">{{ $field['value'] }}</strong></div>
