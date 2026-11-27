@@ -3,7 +3,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parseMembers } from '../src/config.ts';
 import { redact, resolveReadablePath } from '../src/guard.ts';
-import { mentionsBot, senderNumber, stripMentions } from '../src/whatsapp.ts';
+import { bareId, mentionsBot, stripMentions, type IncomingMessage } from '../src/whatsapp.ts';
 
 const root = path.resolve('/var/www/paygrid');
 
@@ -31,9 +31,10 @@ test('credentials are redacted', () => {
     'X-Api-Key: waha-key-123456',
     '{"merchant_key":"hg-secret-key","name":"Toko"}',
     'key sk-ant-api03-abcdefghijklmnopqrstuv',
+    'google AIzaSyA1234567890abcdefghijklmnopqrstu',
   ].join('\n'));
 
-  for (const secret of [token, 'abc123secretvalue', 'waha-key-123456', 'hg-secret-key', 'sk-ant-api03-abcdefghijklmnopqrstuv']) {
+  for (const secret of [token, 'abc123secretvalue', 'waha-key-123456', 'hg-secret-key', 'sk-ant-api03-abcdefghijklmnopqrstuv', 'AIzaSyA1234567890abcdefghijklmnopqrstu']) {
     assert.ok(!out.includes(secret), `leaked ${secret}`);
   }
   assert.ok(out.includes('"name":"Toko"'));
@@ -46,13 +47,13 @@ test('members are parsed by phone number and invalid roles are dropped', () => {
   assert.equal(members.has('62833'), false);
 });
 
-test('mentions and sender are read from the WAHA message', () => {
-  const ids = ['6281234', '99887766'];
-  assert.equal(mentionsBot('@6281234 cek bot dong', ids), true);
-  assert.equal(mentionsBot('@99887766 cek bot dong', ids), true);
-  assert.equal(mentionsBot('Co Farrel, status bot?', ids), true);
-  assert.equal(mentionsBot('halo semua', ids), false);
-  assert.equal(stripMentions('@6281234 cek bot dong', ids), 'cek bot dong');
-  assert.equal(senderNumber({ participant: '62811111@c.us' }), '62811111');
-  assert.equal(senderNumber({ author: '62822@s.whatsapp.net' }), '62822');
+test('a bot answers its own mention or name, not the other bot', () => {
+  const co = /\bco[\s-]*paygrid\b/i;
+  const base: IncomingMessage = { id: '1', chat: 'g', sender: '1', fromMe: false, text: '', mentions: [] };
+  assert.equal(mentionsBot({ ...base, mentions: ['77'] }, ['62811', '77'], co), true);
+  assert.equal(mentionsBot({ ...base, mentions: ['88'] }, ['62811', '77'], co), false);
+  assert.equal(mentionsBot({ ...base, text: 'Co PayGrid, status bot?' }, [], co), true);
+  assert.equal(mentionsBot({ ...base, text: 'tanya data paygrid dong' }, [], co), false);
+  assert.equal(stripMentions('@77 cek bot dong', ['62811', '77']), 'cek bot dong');
+  assert.equal(bareId('62811:3@s.whatsapp.net'), '62811');
 });

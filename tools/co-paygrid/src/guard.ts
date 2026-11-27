@@ -24,11 +24,23 @@ export function resolveReadablePath(paygridDir: string, requested: string): stri
 
 export const SEARCH_ROOTS = ALLOWED_TOP_DIRS;
 
+/**
+ * Gives the model a clear reason early. The real limit is the database user, which can only SELECT listed columns;
+ * mysql2 also sends one statement at a time.
+ */
+export function rejectNonSelect(sql: string): string | null {
+  const statement = sql.trim().replace(/;$/, '');
+  if (statement.includes(';')) return 'only one statement is allowed (no semicolons).';
+  return /^(select|with)\b/i.test(statement) ? null : 'only SELECT or WITH statements are allowed.';
+}
+
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
   // Telegram bot token, also inside api.telegram.org/bot<token>/ URLs.
   [/(?<!\d)\d{8,10}:[A-Za-z0-9_-]{30,}/g, '[telegram-token]'],
   // Anthropic and other "sk-" style keys.
   [/\bsk-[A-Za-z0-9_-]{16,}\b/g, '[api-key]'],
+  // Google API keys (Gemini).
+  [/\bAIza[0-9A-Za-z_-]{30,}/g, '[api-key]'],
   // Bearer / X-Api-Key style headers echoed into logs.
   [/((?:authorization|x-api-key|x-webhook-hmac|secret[_-]?token)["'\s:=]+(?:bearer\s+)?)[^\s"',}]+/gi, '$1[redacted]'],
   // KEY=value lines for anything that looks like a secret.

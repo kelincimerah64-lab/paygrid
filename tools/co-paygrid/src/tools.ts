@@ -16,7 +16,7 @@ const MAX_FILE_BYTES = 512 * 1024;
  * Read-only tools for stage 1. Each one reads a fixed thing in the PayGrid folder and redacts
  * the output; none writes a file, changes the database or calls an API that changes state.
  */
-export function paygridTools(paygridDir: string, onProposal?: (proposal: Proposal) => void, phpBin = process.env.PHP_BIN || 'php') {
+export function paygridToolList(paygridDir: string, onProposal?: (proposal: Proposal) => void, phpBin = process.env.PHP_BIN || 'php') {
   const artisan = async (args: string[]) => {
     const { stdout } = await run(phpBin, ['artisan', ...args], { cwd: paygridDir, timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
     return stdout;
@@ -174,11 +174,12 @@ export function paygridTools(paygridDir: string, onProposal?: (proposal: Proposa
     },
   );
 
-  return createSdkMcpServer({
-    name: 'paygrid',
-    version: '0.2.0',
-    tools: onProposal ? [readCode, searchCode, getLogs, getBotStatus, proposeAction] : [readCode, searchCode, getLogs, getBotStatus],
-  });
+  return onProposal ? [readCode, searchCode, getLogs, getBotStatus, proposeAction] : [readCode, searchCode, getLogs, getBotStatus];
+}
+
+/** The same tools as an in-process MCP server, for the Claude agent. */
+export function paygridTools(paygridDir: string, onProposal?: (proposal: Proposal) => void) {
+  return createSdkMcpServer({ name: 'paygrid', version: '0.2.0', tools: paygridToolList(paygridDir, onProposal) });
 }
 
 async function walk(dir: string, visit: (file: string) => Promise<void>): Promise<void> {

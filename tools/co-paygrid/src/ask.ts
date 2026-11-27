@@ -2,6 +2,7 @@
 // Only the investigate step runs (read-only); a proposal is printed, never executed.
 import { investigate } from './agent.ts';
 import type { Config } from './config.ts';
+import { investigateGemini } from './gemini.ts';
 
 const question = process.argv.slice(2).join(' ').trim();
 if (!question) {
@@ -15,7 +16,11 @@ const config = {
   maxBudgetUsd: Number(process.env.MAX_BUDGET_USD ?? 1),
 } as Config;
 
-const reply = await investigate(config, { name: process.env.ASK_AS ?? 'Farrel', role: 'pemilik' }, question);
+const member = { name: process.env.ASK_AS ?? 'Farrel', role: 'pemilik' as const };
+const apiKey = process.env.GEMINI_API_KEY?.trim();
+const reply = apiKey
+  ? await investigateGemini({ gemini: { apiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' }, paygridDir: config.paygridDir }, member, question)
+  : await investigate(config, member, question);
 
 console.log('\n--- Balasan di grup ---\n' + reply.text);
 if (reply.proposal) {

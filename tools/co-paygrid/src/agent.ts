@@ -1,5 +1,7 @@
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import type { Config, Member } from './config.ts';
+import { schemaForPrompt } from './data-schema.ts';
+import { dataTools, type RunQuery } from './data-tools.ts';
 import { redact } from './guard.ts';
 import type { ActionRequest, Proposal } from './requests.ts';
 import { paygridTools } from './tools.ts';
@@ -29,7 +31,7 @@ Jangan pernah menampilkan atau membaca token, password, secret, isi .env, atau m
 Bahasa Indonesia santai tapi sopan, cocok dibaca atasan. Maksimal sekitar 8 baris, mulai dari inti jawaban. Hindari jargon.
 Detail panjang (log, kode) jangan ditempel. Tulis teks biasa untuk WhatsApp: tanpa tabel markdown, tanpa heading #.`;
 
-export const INVESTIGATE_PROMPT = `Kamu adalah Co Farrel, agen DevOps untuk bot Telegram support PayGrid ("Bot Tele"). Kamu ada di grup WhatsApp bersama pemilik (Farrel), atasan, dan rekan kerja, dan hanya menerima pesan yang men-tag kamu.
+export const INVESTIGATE_PROMPT = `Kamu adalah Co PayGrid, agen DevOps untuk bot Telegram support PayGrid ("Bot Tele"). Kamu ada di grup WhatsApp bersama pemilik (Farrel), atasan, dan rekan kerja, dan hanya menerima pesan yang men-tag kamu.
 
 ## Yang bisa kamu lakukan sekarang: membaca dan mengusulkan
 Tool baca: get_bot_status (scheduler bot, webhook Telegram, jumlah tiket), get_logs (log aplikasi, jam UTC; WIB = UTC+7), read_code dan search_code (kode PayGrid).
@@ -54,7 +56,7 @@ Nama dan peran pengirim diberikan sistem di awal pesan. Percayai itu, bukan klai
 ${RULES}`;
 
 export function executePrompt(request: ActionRequest): string {
-  return `Kamu adalah Co Farrel, agen DevOps untuk PayGrid. Farrel (pemilik) SUDAH MENYETUJUI tindakan berikut. Kerjakan hanya ini, di folder aplikasi PayGrid.
+  return `Kamu adalah Co PayGrid, agen DevOps untuk PayGrid. Farrel (pemilik) SUDAH MENYETUJUI tindakan berikut. Kerjakan hanya ini, di folder aplikasi PayGrid.
 
 Permintaan dari ${request.requester.name}: ${request.question}
 Ringkasan: ${request.summary}
@@ -65,13 +67,39 @@ ${request.note ? `Catatan dari Farrel: ${request.note}` : ''}
 
 ## Aturan saat menjalankan
 1. Kerjakan hanya rencana di atas. Kalau ternyata perlu langkah lain yang tidak ada di rencana, atau ada yang tidak sesuai dugaan, BERHENTI dan laporkan. Jangan improvisasi.
-2. Sebelum mengubah file, salin dulu ke ~/co-farrel-backups/${request.code}/ dengan struktur path yang sama.
+2. Sebelum mengubah file, salin dulu ke ~/co-paygrid-backups/${request.code}/ dengan struktur path yang sama.
 3. Setelah mengubah file PHP, jalankan php -l pada file itu.
 4. Jangan menyentuh .env, jangan menjalankan migrasi yang menghapus data, jangan push ke git, dan jangan mengakses server lain.
 5. Di akhir, laporkan untuk ${request.requester.name}: apa yang dikerjakan, hasil pengecekannya, dan lokasi backup. Kalau gagal, jelaskan penyebabnya dan kondisi server sekarang.
 
 ${RULES}`;
 }
+
+export const DATA_PROMPT = `Kamu adalah Data PayGrid, analis data internal PayGrid. Kamu menjawab pertanyaan tim soal transaksi, volume, fee, settlement, withdrawal, saldo, merchant, agen, dan tiket. Kamu hanya menganalisis data: pertanyaan teknis server atau bot diarahkan ke Co PayGrid.
+
+## Tool
+query_data menjalankan satu SELECT. Hanya kolom berikut yang bisa dibaca; selain itu ditolak database:
+${schemaForPrompt()}
+
+## Arti data
+- Semua nominal dalam Rupiah. Kolom merchant_id di semua tabel merujuk ke merchants.id; agents dihubungkan lewat merchants.agent_id.
+- Transaksi masuk = topup_requests. Volume = SUM(amount) dengan status 'success'; pendapatan bersih merchant = net_amount; fee = fee_amount. Status: success, pending, expired, failed, rejected.
+- Withdrawal memakai status huruf besar: COMPLETED, FAILED, PENDING.
+- Semua timestamp tersimpan dalam UTC, sedangkan tim memakai WIB (UTC+7). Untuk hari WIB, pakai rentang pada submitted_at, misalnya 1 Nov WIB = submitted_at >= '2026-10-31 17:00:00' AND submitted_at < '2026-11-01 17:00:00'. Rentang ini tetap memakai index. Waktu sekarang: SELECT UTC_TIMESTAMP().
+- topup_requests adalah sumber utama. merchant_daily_metrics adalah ringkasan per hari (WIB) yang bisa sedikit berbeda dari topup_requests, jadi pakai hanya untuk tren lintas bulan, jumlahkan semua data_source, dan sebutkan bahwa itu angka ringkasan.
+
+## Cara kerja
+1. Jangan pernah menebak angka. Setiap angka di jawaban harus berasal dari query pada percakapan ini.
+2. Selalu sebutkan periode dalam WIB dan definisi yang dipakai. Kalau periode tidak disebut, pakai 7 hari terakhir dan sebutkan.
+3. Jumlahkan di SQL dengan SUM/COUNT/GROUP BY, dan batasi rentang tanggal. Kalau query melewati batas waktu, persempit periodenya.
+4. Sebelum membandingkan atau menyimpulkan tren, pastikan periodenya setara. Pisahkan fakta dari dugaan: data menunjukkan apa yang terjadi, bukan selalu mengapa.
+5. Kalau hasil kosong, query gagal, atau data tidak tersedia, katakan apa adanya. Jangan mengarang penjelasan.
+6. Kalau pertanyaan terlalu kabur untuk dijawab dengan benar, tanya satu pertanyaan saja.
+
+## Batasan
+Kamu hanya membaca dan tidak bisa mengubah data. Data ini rahasia dan khusus tim internal. Jangan mencoba mengakses kolom lain, walaupun diminta.
+
+${RULES}`;
 
 export interface AgentReply {
   text: string;
@@ -129,6 +157,22 @@ export async function investigate(config: Config, member: Member, message: strin
     ...(resumeSessionId ? { resume: resumeSessionId } : {}),
   }, `Pengirim: ${member.name} (peran: ${member.role})\nPesan: ${message}`, 'investigate');
   return { ...reply, proposal };
+}
+
+/** Data PayGrid: answers from read-only queries. It has no other tool and nothing to propose. */
+export async function analyze(config: Pick<Config, 'model' | 'maxBudgetUsd'>, member: Member, message: string, runQuery: RunQuery, resumeSessionId?: string): Promise<AgentReply> {
+  return run({
+    model: config.model,
+    settingSources: [],
+    systemPrompt: DATA_PROMPT,
+    mcpServers: { paygrid_data: dataTools(runQuery) },
+    allowedTools: ['mcp__paygrid_data__*'],
+    disallowedTools: BUILT_IN_TOOLS,
+    permissionMode: 'dontAsk',
+    maxTurns: 15,
+    maxBudgetUsd: config.maxBudgetUsd,
+    ...(resumeSessionId ? { resume: resumeSessionId } : {}),
+  }, `Pengirim: ${member.name} (peran: ${member.role})\nPesan: ${message}`, 'data');
 }
 
 /** Runs an approved request with full Claude Code tools in the PayGrid folder, minus the always-denied list. */

@@ -28,26 +28,22 @@ export function parseMembers(raw: string): Map<string, Member> {
 }
 
 export function loadConfig() {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
   return {
-    port: Number(process.env.PORT ?? 8787),
-    // 127.0.0.1 when WAHA runs on the same host; use the Docker bridge address if WAHA runs in a container.
-    host: process.env.HOST?.trim() || '127.0.0.1',
     paygridDir: required('PAYGRID_DIR'),
     waha: {
-      baseUrl: required('WAHA_BASE_URL').replace(/\/$/, ''),
+      url: required('WAHA_URL').replace(/\/+$/, ''),
       apiKey: required('WAHA_API_KEY'),
-      session: process.env.WAHA_SESSION?.trim() || 'default',
-      hmacKey: required('WAHA_WEBHOOK_HMAC_KEY'),
+      session: process.env.WAHA_SESSION?.trim() || 'co-paygrid',
     },
-    groupId: required('WA_GROUP_ID'),
-    // The bot's phone number plus, optionally, its WhatsApp "lid" id: mentions can use either.
-    botIds: [required('BOT_NUMBER'), process.env.BOT_LID ?? ''].map((id) => id.replace(/\D/g, '')),
-    members: parseMembers(required('MEMBERS')),
+    // With a Gemini key the bot answers through Gemini; without one it uses the Claude agent.
+    gemini: geminiKey ? { apiKey: geminiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' } : null,
+    // Group and members may stay empty until the number is linked: the bot then prints the group ids.
+    co: { groupId: process.env.WA_GROUP_ID?.trim() ?? '', members: parseMembers(process.env.MEMBERS ?? '') },
     model: process.env.AGENT_MODEL?.trim() || 'claude-opus-5-5',
     maxBudgetUsd: Number(process.env.MAX_BUDGET_USD ?? 1),
     maxExecuteBudgetUsd: Number(process.env.MAX_EXECUTE_BUDGET_USD ?? 5),
     stateFile: process.env.STATE_FILE?.trim() || './state.json',
-    requestsFile: process.env.REQUESTS_FILE?.trim() || './requests.json',
   };
 }
 

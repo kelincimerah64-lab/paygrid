@@ -3,3 +3,5 @@ node_modules/
 state.json
 .omc/
 requests.json
+auth/
+state-data.json

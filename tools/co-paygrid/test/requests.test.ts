@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { APPROVAL_WINDOW_MS, parseDecision, RequestStore } from '../src/requests.ts';
-import { chatNumber } from '../src/whatsapp.ts';
 
 const sample = {
   requester: { number: '62822', name: 'Koh' },
@@ -24,7 +23,7 @@ test('owner decisions are parsed from a private reply', () => {
 });
 
 test('a request can be approved once, only while it is fresh', async () => {
-  const store = new RequestStore(path.join(await mkdtemp(path.join(os.tmpdir(), 'cofarrel-')), 'requests.json'));
+  const store = new RequestStore(path.join(await mkdtemp(path.join(os.tmpdir(), 'copaygrid-')), 'requests.json'));
   const created = new Date('2026-11-02T09:00:00Z');
   const request = await store.create(sample, created);
 
@@ -38,8 +37,4 @@ test('a request can be approved once, only while it is fresh', async () => {
   const stale = await store.create(sample, created);
   assert.equal(await store.findPending(stale.code, new Date(created.getTime() + APPROVAL_WINDOW_MS + 1)), undefined);
   assert.equal((await store.all()).find((r) => r.code === stale.code)?.status, 'expired');
-});
-
-test('the owner is recognised from the private chat id', () => {
-  assert.equal(chatNumber({ from: '6281100000000@c.us' }), '6281100000000');
 });

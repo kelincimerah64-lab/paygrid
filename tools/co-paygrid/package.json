@@ -1,0 +1,25 @@
+{
+  "name": "co-paygrid",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only DevOps agent for the PayGrid Telegram support bot (Gemini or Claude), answering in one WhatsApp group through WAHA.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file=.env src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "ask": "tsx --env-file-if-exists=.env src/ask.ts",
+    "ask:data": "tsx --env-file=.env src/ask-data.ts",
+    "data:grants": "tsx --env-file=.env src/print-data-grants.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.316",
+    "mysql2": "3.24.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}
