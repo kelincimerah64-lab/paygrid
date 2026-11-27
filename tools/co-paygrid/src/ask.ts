@@ -19,7 +19,7 @@ const config = {
 const member = { name: process.env.ASK_AS ?? 'Farrel', role: 'pemilik' as const };
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const reply = apiKey
-  ? await investigateGemini({ gemini: { apiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' }, paygridDir: config.paygridDir }, member, question)
+  ? await investigateGemini({ gemini: { apiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' }, paygridDir: config.paygridDir, localTest: process.env.LOCAL_TEST === 'true' }, member, question)
   : await investigate(config, member, question);
 
 console.log('\n--- Balasan di grup ---\n' + reply.text);

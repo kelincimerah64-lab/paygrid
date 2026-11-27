@@ -49,6 +49,15 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
   [/("merchant_key"\s*:\s*")[^"]*"/gi, '$1[redacted]"'],
 ];
 
+/** Hides personal details in log lines before they go to the AI provider. Names cannot be recognised. */
+export function maskPersonal(text: string): string {
+  return text
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/(?<![\w-])(?:\+?62|0)8\d{7,11}(?![\w-])/g, '[phone]')
+    // Account and identity numbers. Large amounts are hidden too.
+    .replace(/(?<![\w.:-])\d{9,19}(?![\w-])/g, '[number]');
+}
+
 /** Strips anything that looks like a credential before text leaves the server. */
 export function redact(text: string): string {
   return SECRET_PATTERNS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);

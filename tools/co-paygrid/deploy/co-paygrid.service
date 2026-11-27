@@ -1,0 +1,26 @@
+[Unit]
+Description=Co PayGrid WhatsApp agent (read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=copaygrid
+WorkingDirectory=/opt/co-paygrid
+EnvironmentFile=/opt/co-paygrid/.env
+ExecStart=/opt/co-paygrid/node_modules/.bin/tsx src/server.ts
+Restart=on-failure
+RestartSec=10
+
+# The whole system is read-only for this service, except its own folder.
+ProtectSystem=strict
+ReadWritePaths=/opt/co-paygrid
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+# The app's secrets. Removing this line lets get_bot_status work, and lets this service read them.
+InaccessiblePaths=-/var/www/paygrid/.env
+MemoryMax=1G
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

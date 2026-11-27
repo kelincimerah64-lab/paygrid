@@ -6,6 +6,9 @@ export interface IncomingMessage {
   fromMe: boolean;
   text: string;
   mentions: string[];
+  /** Ids of whoever wrote the message this one replies to, and its text. Empty when it is not a reply. */
+  quotedAuthor: string[];
+  quotedText?: string;
 }
 
 type Jid = string | { _serialized?: string };
@@ -19,7 +22,8 @@ export interface WahaMessage {
   fromMe?: boolean;
   body?: string;
   mentionedIds?: Jid[];
-  _data?: { author?: Jid; mentionedJidList?: Jid[] };
+  replyTo?: { participant?: Jid; body?: string } | null;
+  _data?: { author?: Jid; mentionedJidList?: Jid[]; quotedParticipant?: Jid; quotedMsg?: { body?: string } };
 }
 
 /** "62811:3@s.whatsapp.net" -> "62811"; the part after ":" is the device. */
@@ -30,12 +34,16 @@ const jidText = (jid: Jid | null | undefined): string => (typeof jid === 'string
 /** WhatsApp may address people by lid, so senders and mentions are resolved to phone numbers where possible. */
 export async function readWahaMessage(raw: WahaMessage, chat: string, toPhone: (jid: string) => Promise<string>): Promise<IncomingMessage> {
   const author = jidText(raw.participant) || jidText(raw._data?.author) || jidText(raw.from);
+  /** A jid's own id plus the phone number behind it, when they differ. */
+  const idsOf = async (jid: string) => (jid ? [...new Set([bareId(jid), await toPhone(jid)].filter(Boolean))] : []);
   const mentions: string[] = [];
-  for (const jid of (raw.mentionedIds ?? raw._data?.mentionedJidList ?? []).map(jidText).filter(Boolean)) {
-    mentions.push(...new Set([bareId(jid), await toPhone(jid)].filter(Boolean)));
+  for (const jid of (raw.mentionedIds ?? raw._data?.mentionedJidList ?? []).map(jidText)) {
+    mentions.push(...(await idsOf(jid)));
   }
 
   return {
+    quotedAuthor: await idsOf(jidText(raw.replyTo?.participant) || jidText(raw._data?.quotedParticipant)),
+    quotedText: raw.replyTo?.body ?? raw._data?.quotedMsg?.body ?? '',
     id: raw.id,
     chat,
     sender: await toPhone(author),
@@ -45,9 +53,12 @@ export async function readWahaMessage(raw: WahaMessage, chat: string, toPhone: (
   };
 }
 
-/** True when the bot is tagged, by WhatsApp mention (phone or lid) or by writing its name. */
-export function mentionsBot(message: IncomingMessage, botIds: string[], name: RegExp): boolean {
-  return message.mentions.some((id) => botIds.includes(id)) || name.test(message.text);
+/**
+ * A private chat is always meant for the bot. In a group it takes a WhatsApp mention of the bot (phone or lid)
+ * or a reply to one of its messages.
+ */
+export function addressedToBot(message: IncomingMessage, botIds: string[]): boolean {
+  return !message.chat.endsWith('@g.us') || [...message.mentions, ...message.quotedAuthor].some((id) => botIds.includes(id));
 }
 
 /** The question without the "@<id>" mention tokens. */

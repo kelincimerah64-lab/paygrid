@@ -31,6 +31,8 @@ export function loadConfig() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   return {
     paygridDir: required('PAYGRID_DIR'),
+    // Set on a developer machine, so answers say they come from a local copy.
+    localTest: process.env.LOCAL_TEST === 'true',
     waha: {
       url: required('WAHA_URL').replace(/\/+$/, ''),
       apiKey: required('WAHA_API_KEY'),
@@ -44,6 +46,9 @@ export function loadConfig() {
     maxBudgetUsd: Number(process.env.MAX_BUDGET_USD ?? 1),
     maxExecuteBudgetUsd: Number(process.env.MAX_EXECUTE_BUDGET_USD ?? 5),
     stateFile: process.env.STATE_FILE?.trim() || './state.json',
+    // True lets owners approve the fixed actions (restart the alert bot) from a private chat.
+    approvalsEnabled: process.env.APPROVALS_ENABLED === 'true',
+    requestsFile: process.env.REQUESTS_FILE?.trim() || './requests.json',
   };
 }
 

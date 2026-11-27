@@ -4,7 +4,11 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { redact, resolveReadablePath, SEARCH_ROOTS } from './guard.ts';
+import { alertBotReport } from './alert-bot.ts';
+import { maskPersonal, redact, resolveReadablePath, SEARCH_ROOTS } from './guard.ts';
+import { paygridReport } from './report.ts';
+import { findTransaction } from './transaction.ts';
+import { withdrawalCheck, withdrawalProblems } from './withdrawals.ts';
 import type { Proposal } from './requests.ts';
 
 const run = promisify(execFile);
@@ -80,12 +84,12 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
 
   const getLogs = tool(
     'get_logs',
-    'Recent lines of storage/logs/laravel.log (UTC timestamps), optionally only lines containing a word such as "bottele". Secrets are redacted.',
+    'Recent lines of storage/logs/laravel.log (UTC timestamps) of the whole app, web and bot. Without a filter it returns ERROR lines; pass a word such as "bottele" to filter by it. Secrets are redacted.',
     {
-      contains: z.string().optional().describe('Case-insensitive filter, default "bottele"'),
+      contains: z.string().optional().describe('Case-insensitive filter, default "ERROR"'),
       lines: z.number().int().min(1).max(200).optional(),
     },
-    async ({ contains = 'bottele', lines = 50 }) => {
+    async ({ contains = 'ERROR', lines = 50 }) => {
       const logFile = path.join(paygridDir, 'storage', 'logs', 'laravel.log');
       const handle = await fs.open(logFile, 'r');
       try {
@@ -95,7 +99,7 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
         await handle.read(buffer, 0, length, size - length);
         const needle = contains.toLowerCase();
         const matching = buffer.toString('utf8').split('\n').filter((line) => line.toLowerCase().includes(needle));
-        return text(matching.length ? matching.slice(-lines).join('\n') : `No log lines containing "${contains}" in the last 4 MB.`);
+        return text(matching.length ? maskPersonal(matching.slice(-lines).join('\n')) : `No log lines containing "${contains}" in the last 4 MB.`);
       } finally {
         await handle.close();
       }
@@ -158,6 +162,57 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
     { annotations: { readOnlyHint: true, openWorldHint: true } },
   );
 
+  const getAlertBotStatus = tool(
+    'get_alert_bot_status',
+    'The Discord to WhatsApp security alert bot: whether it is running, which channels it watches, how many alerts it sent, failed or skipped, the latest alert titles, and its WhatsApp session state.',
+    {},
+    async () => text(maskPersonal(await alertBotReport())),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const getPaygridReport = tool(
+    'get_paygrid_report',
+    'Totals from the live PayGrid database for a period in WIB: merchants, top-ups by status and gateway (count and amount), withdrawals, support tickets, gateway balances, the top 10 merchants by volume, agents and users by role. No customer data. Without dates it covers today.',
+    {
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
+      merchant: z.string().optional().describe('Limit to merchants whose name contains this, e.g. "Agent 5758"'),
+    },
+    async (input) => text(await paygridReport(input)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const checkMerchantWithdrawals = tool(
+    'check_merchant_withdrawals',
+    "Why one merchant's withdrawals fail, from the live database: counts by status, the biggest groups of failures (amount, bank, how many different destinations, time range, retry interval, time to fail, requesting IP, one example ID, past success to the same destination) and what is still pending. No account numbers or owner names. Without dates it covers the last 7 days.",
+    {
+      merchant: z.string().describe('Merchant name, e.g. "LIGAPROFIT"'),
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
+    },
+    async (input) => text(await withdrawalCheck(input)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const findWithdrawalProblems = tool(
+    'find_withdrawal_problems',
+    'Looks across ALL merchants for withdrawal problems, from the live database: 20 or more failures to the same destination, merchants where most withdrawals fail, and withdrawals pending for over an hour. Use when asked whether anything is wrong or odd. Without dates it covers yesterday and today.',
+    {
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB'),
+    },
+    async (input) => text(await withdrawalProblems(input)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const lookupTransaction = tool(
+    'find_transaction',
+    'One top-up or withdrawal from the live database by its gateway id, reference (e.g. "WD-..."), or RRN. The first part of a gateway id or reference is enough. Shows merchant, status, amounts and times. No customer or bank account data.',
+    { id: z.string().describe('The id or reference exactly as the sender wrote it') },
+    async (input) => text(await findTransaction(input)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
   // Only offered while investigating: the agent cannot change anything itself, it files a proposal
   // that goes to the owner for approval.
   const proposeAction = tool(
@@ -174,7 +229,8 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
     },
   );
 
-  return onProposal ? [readCode, searchCode, getLogs, getBotStatus, proposeAction] : [readCode, searchCode, getLogs, getBotStatus];
+  const readers = [readCode, searchCode, getLogs, getBotStatus, getAlertBotStatus, getPaygridReport, checkMerchantWithdrawals, findWithdrawalProblems, lookupTransaction];
+  return onProposal ? [...readers, proposeAction] : readers;
 }
 
 /** The same tools as an in-process MCP server, for the Claude agent. */

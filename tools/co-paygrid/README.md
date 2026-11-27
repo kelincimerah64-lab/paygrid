@@ -1,13 +1,13 @@
 # Co PayGrid
 
-A read-only DevOps agent for the PayGrid Telegram support bot. It answers in one WhatsApp group, through WAHA, when a listed member tags it or writes its name. It thinks with Gemini when `GEMINI_API_KEY` is set, and with the Claude Agent SDK otherwise.
+A read-only DevOps agent for PayGrid, the web app and its Telegram support bot. Through WAHA it answers listed members: in a private chat always, and in one group when tagged or replied to. It thinks with Gemini when `GEMINI_API_KEY` is set, and with the Claude Agent SDK otherwise.
 
-It changes nothing. When something needs fixing, it shows a proposal in the group; running proposals is not connected at the moment.
+It reads, and shows proposals. The one thing it can do, only with `APPROVALS_ENABLED=true`, is restart the alert bot: a member types `restart bot alert`, an owner answers `approve <code>` in a private chat, and the bot writes the alert bot's restart file. No shell command runs and no AI decides what happens.
 
 ## Flow
 
-1. A member writes in the group, for example "Co PayGrid, report kok gagal terkirim?".
-2. The bot reads the group through WAHA every few seconds and picks up the message.
+1. A member tags the bot in the group (for example "@Co PayGrid report kok gagal terkirim?") or replies to one of its messages. Writing its name without a tag does nothing.
+2. Every few seconds the bot reads the newest message of the group and of each member's private chat; all other chats are ignored.
 3. The agent investigates with read-only tools and answers in the group.
 
 ## Tools
@@ -15,8 +15,13 @@ It changes nothing. When something needs fixing, it shows a proposal in the grou
 | Tool | What it reads |
 |---|---|
 | `get_bot_status` | `bottele:*` entries in `php artisan schedule:list`, the Telegram webhook state, and ticket and attendance counts from the bot database |
-| `get_logs` | The last 4 MB of `storage/logs/laravel.log`, filtered by a word (default `bottele`) |
+| `get_logs` | The last 4 MB of `storage/logs/laravel.log`, filtered by a word (default `ERROR`) |
 | `read_code`, `search_code` | Files under `app`, `bootstrap`, `config`, `database`, `docs`, `resources`, `routes` and `tests` only |
+| `get_alert_bot_status` | The status file of the Discord to WhatsApp alert bot (running, counts, latest alert titles) and its WAHA session state |
+| `get_paygrid_report` | Totals from the live database through the fixed read-only script `src/report.php`: merchants, top-ups, withdrawals, support tickets, balances, top merchants, agents and users by role. No customer data. Needs `DATA_SSH` (laptop) or `DATA_LOCAL=true`; on the installed server service the app `.env` is hidden, so it does not work there yet |
+| `check_merchant_withdrawals` | Why one merchant's withdrawals fail, through the fixed read-only script `src/withdrawals.php`: status counts, failure groups, retry pattern, pending items. Account numbers and owner names are never printed |
+| `find_withdrawal_problems` | All merchants, through `src/withdrawal-problems.php`: repeated failures to one destination, merchants where most withdrawals fail, long-pending items. Only when asked |
+| `find_transaction` | One top-up or withdrawal by gateway id, reference or RRN, through `src/transaction.php`. No customer or bank account data |
 | `propose_action` | Nothing. It records a proposal that is shown in the group |
 
 `.env`, `storage`, `vendor`, keys, `.bak` files and anything outside the app folder are refused before a file is opened. `get_bot_status` reads the bot token from `.env` itself, uses it for the one Telegram request, and never returns it. Tool outputs and replies are redacted for tokens and keys.
@@ -38,12 +43,29 @@ Then link WhatsApp:
 
 1. Create the session named in `WAHA_SESSION` in the WAHA dashboard and scan its QR with the bot number (Linked devices, Link a device). Use a separate number, never a personal one: WAHA is not an official WhatsApp API and a number can be banned.
 2. Add the bot number to the group.
-3. Run `npm start` with `WA_GROUP_ID` empty. It prints the group ids and stops.
-4. Fill `WA_GROUP_ID` and `MEMBERS`, then run `npm start` again.
+3. Run `npm start`. With `WA_GROUP_ID` empty it answers private chats only and prints the group ids.
+4. Fill `MEMBERS`, and `WA_GROUP_ID` for the group, then restart.
 
 If the bot never answers, look for `ignored message from a number not in MEMBERS` in its output. WhatsApp sometimes hides a sender behind a lid; a sender WAHA cannot resolve is treated as unknown.
 
-On a laptop the tools read the local copy of the code and the local log, not the production server, and each question starts without memory of earlier ones (Gemini only).
+On a laptop the tools read the local copy of the code and the local log, not the production server. Each chat remembers its latest six turns for an hour, in memory only (Gemini).
+
+## Install or upgrade on the PayGrid server
+
+The service runs as `copaygrid`, a user without sudo, and systemd makes the whole system read-only for it except `/opt/co-paygrid`.
+
+```bash
+mkdir co-paygrid-new && tar -xzf co-paygrid.tar.gz -C co-paygrid-new && cd co-paygrid-new
+sudo bash deploy/install.sh     # backs up an old install, installs, runs the tests; does not start
+sudo nano /opt/co-paygrid/.env
+sudo systemctl enable co-paygrid && sudo systemctl restart co-paygrid
+sudo journalctl -u co-paygrid -n 30 --no-pager
+```
+
+- Stop any other copy of the bot first: two copies on one WhatsApp session both answer.
+- The app's `.env` is hidden from the service, so `get_bot_status` cannot report the webhook and database. Removing `InaccessiblePaths` from the unit turns that on, and also lets the service read those secrets.
+- Log lines are sent to the AI provider with emails, phone numbers and long numbers hidden. Names and other details are not hidden.
+- Turn it off with `sudo systemctl disable --now co-paygrid`. An old version is kept in `/opt/co-paygrid-backup-<time>`.
 
 ## Data PayGrid
 

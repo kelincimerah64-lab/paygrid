@@ -3,7 +3,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { parseMembers } from '../src/config.ts';
 import { redact, resolveReadablePath } from '../src/guard.ts';
-import { bareId, mentionsBot, stripMentions, type IncomingMessage } from '../src/whatsapp.ts';
+import { addressedToBot, bareId, stripMentions, type IncomingMessage } from '../src/whatsapp.ts';
 
 const root = path.resolve('/var/www/paygrid');
 
@@ -47,13 +47,14 @@ test('members are parsed by phone number and invalid roles are dropped', () => {
   assert.equal(members.has('62833'), false);
 });
 
-test('a bot answers its own mention or name, not the other bot', () => {
-  const co = /\bco[\s-]*paygrid\b/i;
-  const base: IncomingMessage = { id: '1', chat: 'g', sender: '1', fromMe: false, text: '', mentions: [] };
-  assert.equal(mentionsBot({ ...base, mentions: ['77'] }, ['62811', '77'], co), true);
-  assert.equal(mentionsBot({ ...base, mentions: ['88'] }, ['62811', '77'], co), false);
-  assert.equal(mentionsBot({ ...base, text: 'Co PayGrid, status bot?' }, [], co), true);
-  assert.equal(mentionsBot({ ...base, text: 'tanya data paygrid dong' }, [], co), false);
+test('in a group the bot answers only when tagged or replied to; a private chat needs neither', () => {
+  const base: IncomingMessage = { id: '1', chat: '120@g.us', sender: '1', fromMe: false, text: '', mentions: [], quotedAuthor: [] };
+  assert.equal(addressedToBot({ ...base, chat: '62811@c.us', text: 'halo' }, ['77']), true);
+  const ids = ['62811', '77'];
+  assert.equal(addressedToBot({ ...base, mentions: ['77'] }, ids), true);
+  assert.equal(addressedToBot({ ...base, quotedAuthor: ['62811'] }, ids), true);
+  assert.equal(addressedToBot({ ...base, mentions: ['88'], quotedAuthor: ['99'] }, ids), false);
+  assert.equal(addressedToBot({ ...base, text: 'Co PayGrid, status bot?' }, ids), false);
   assert.equal(stripMentions('@77 cek bot dong', ['62811', '77']), 'cek bot dong');
   assert.equal(bareId('62811:3@s.whatsapp.net'), '62811');
 });

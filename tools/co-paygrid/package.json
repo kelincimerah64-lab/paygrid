@@ -2,7 +2,7 @@
   "name": "co-paygrid",
   "version": "0.1.0",
   "private": true,
-  "description": "Read-only DevOps agent for the PayGrid Telegram support bot (Gemini or Claude), answering in one WhatsApp group through WAHA.",
+  "description": "Read-only DevOps agent for the PayGrid web app and Telegram support bot (Gemini or Claude), answering in one WhatsApp group through WAHA.",
   "type": "module",
   "scripts": {
     "start": "tsx --env-file=.env src/server.ts",

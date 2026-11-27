@@ -1,6 +1,11 @@
 import type { Config } from './config.ts';
 import { bareId, readWahaMessage, type IncomingMessage, type WahaMessage } from './whatsapp.ts';
 
+export interface ChatOverview {
+  id: string | { _serialized?: string };
+  lastMessage?: WahaMessage | null;
+}
+
 /** The few WAHA calls the bot needs, for one session. */
 export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch) {
   const session = encodeURIComponent(config.session);
@@ -17,7 +22,7 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
     return (await response.json()) as T;
   }
 
-  /** The phone number behind a chat id, or '' when WhatsApp only gives a lid WAHA cannot resolve. */
+  /** The phone number behind a chat id, or '' when WhatsApp only gives a lid that cannot be resolved. */
   async function toPhone(jid: string): Promise<string> {
     if (/@(c\.us|s\.whatsapp\.net)$/.test(jid)) return bareId(jid);
     if (!jid.endsWith('@lid')) return '';
@@ -29,18 +34,30 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
     return bareId(found.pn);
   }
 
+  /**
+   * The chat id WhatsApp uses for a phone number (often a lid), remembered for toPhone. WAHA's own lid lookup
+   * fails on some versions of the WEBJS engine, so numbers the bot expects are learned this way.
+   */
+  async function learn(phone: string): Promise<string> {
+    const found = await call<{ chatId?: string }>(`/api/contacts/check-exists?phone=${phone}&session=${session}`);
+    const chat = found.chatId ?? `${phone}@c.us`;
+    if (chat.endsWith('@lid')) phones.set(chat, phone);
+    return chat;
+  }
+
   return {
     toPhone,
+    learn,
     /** The ids a mention of the bot may use: its phone number and, when known, its lid. */
     async botIds(): Promise<string[]> {
       const info = await call<{ status: string; me?: { id?: string; lid?: string } }>(`/api/sessions/${session}`);
       if (info.status !== 'WORKING' || !info.me?.id) throw new Error(`WhatsApp session ${config.session} is ${info.status}`);
       const phone = bareId(info.me.id);
-      const lid = info.me.lid ?? (await call<{ lid?: string }>(`/api/${session}/lids/pn/${phone}`).catch(() => null))?.lid;
-      return lid ? [phone, bareId(lid)] : [phone];
+      const lid = info.me.lid ?? (await learn(phone).catch(() => ''));
+      return lid.endsWith('@lid') ? [phone, bareId(lid)] : [phone];
     },
-    messages: (chat: string) =>
-      call<WahaMessage[]>(`/api/${session}/chats/${encodeURIComponent(chat)}/messages?limit=30&downloadMedia=false`),
+    // The overview, because WAHA's chat messages endpoint fails on some versions of the WEBJS engine.
+    lastMessages: () => call<ChatOverview[]>(`/api/${session}/chats/overview?limit=30`),
     async groups(): Promise<Array<{ id: string; name: string }>> {
       const raw = await call<Record<string, any>>(`/api/${session}/groups`);
       return Object.values(raw).map((g) => ({
@@ -48,21 +65,36 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
         name: g.subject ?? g.name ?? g.groupMetadata?.subject ?? '',
       }));
     },
-    async send(chat: string, text: string): Promise<void> {
-      await call('/api/sendText', { session: config.session, chatId: chat, text });
+    /** Sends text, quoting a message when its id is given. A refused quote is retried without it. */
+    async send(chat: string, text: string, replyTo?: string): Promise<void> {
+      const message = { session: config.session, chatId: chat, text };
+      if (replyTo) {
+        try {
+          await call('/api/sendText', { ...message, reply_to: replyTo });
+          return;
+        } catch (error) {
+          console.error('[waha] quoted reply failed', (error as Error).message);
+        }
+      }
+      await call('/api/sendText', message);
+    },
+    /** The "typing..." indicator. Only decoration, so a failure is ignored. */
+    async typing(chat: string, on: boolean): Promise<void> {
+      await call(`/api/${on ? 'start' : 'stop'}Typing`, { session: config.session, chatId: chat }).catch(() => {});
     },
   };
 }
 
 /**
- * Returns one polling pass over the group: new messages from other people go to onMessage, oldest first.
- * Messages from before the bot started are ignored.
+ * Returns one polling pass over the allowed chats (chat id => where to answer). The newest message of each chat,
+ * when it is new and from someone else, goes to onMessage. Messages from before the bot started are ignored.
  *
- * ponytail: polling, because a laptop has no public address for a webhook; switch to WAHA webhooks on a server.
+ * ponytail: polling the last message only, so of two messages in the same chat within one interval the first is
+ * missed; switch to WAHA webhooks once this runs on a server with a public address.
  */
-export function groupPoller(
-  client: Pick<ReturnType<typeof wahaClient>, 'messages' | 'toPhone'>,
-  chat: string,
+export function chatPoller(
+  client: Pick<ReturnType<typeof wahaClient>, 'lastMessages' | 'toPhone'>,
+  allowed: Map<string, string>,
   onMessage: (message: IncomingMessage) => void,
   startedAt = Date.now(),
 ) {
@@ -70,10 +102,12 @@ export function groupPoller(
   const seen = new Set<string>();
 
   return async (): Promise<void> => {
-    const batch = await client.messages(chat);
-    for (const raw of [...batch].sort((a, b) => a.timestamp - b.timestamp)) {
-      if (raw.fromMe || !raw.id || !raw.body || raw.timestamp < since || seen.has(raw.id)) continue;
-      const message = await readWahaMessage(raw, chat, client.toPhone);
+    for (const chat of await client.lastMessages()) {
+      const id = typeof chat.id === 'string' ? chat.id : chat.id._serialized ?? '';
+      const answerTo = allowed.get(id);
+      const raw = chat.lastMessage;
+      if (!answerTo || !raw || raw.fromMe || !raw.id || !raw.body || raw.timestamp < since || seen.has(raw.id)) continue;
+      const message = await readWahaMessage(raw, answerTo, client.toPhone);
       seen.add(raw.id);
       // A Set keeps insertion order, so this drops the oldest id.
       if (seen.size > 1000) seen.delete(seen.values().next().value!);

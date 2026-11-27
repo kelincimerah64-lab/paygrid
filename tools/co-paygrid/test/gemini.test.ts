@@ -37,7 +37,7 @@ test('a tool call is run on the app folder and its result goes back to the model
   assert.equal(requests[0].headers['x-goog-api-key'], 'g-key');
   assert.ok(!requests[0].url.includes('g-key'));
   assert.deepEqual(requests[0].body.tools[0].functionDeclarations.map((f: { name: string }) => f.name),
-    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'propose_action']);
+    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'get_alert_bot_status', 'get_paygrid_report', 'check_merchant_withdrawals', 'find_withdrawal_problems', 'find_transaction', 'propose_action']);
   // The model's own turn is echoed unchanged (Gemini needs its thought signature), then the tool result.
   assert.deepEqual(requests[1].body.contents[1].parts, [call]);
   const result = requests[1].body.contents[2].parts[0].functionResponse;
@@ -66,6 +66,34 @@ test('a proposal is returned, and bad tool calls are answered instead of crashin
   assert.match(results[1], /Invalid arguments/);
   // The temporary folder has no log file.
   assert.match(results[2], /Tool failed/);
+});
+
+test('the model is told it reads a laptop copy only in a local test', async () => {
+  const folder = await appFolder();
+  const server = fakeGemini({ parts: [{ text: 'ok' }] });
+  const laptop = fakeGemini({ parts: [{ text: 'ok' }] });
+
+  await investigateGemini(folder, member, 'halo', server.fetchFn);
+  await investigateGemini({ ...folder, localTest: true }, member, 'halo', laptop.fetchFn);
+
+  const prompt = (body: any) => body.systemInstruction.parts[0].text;
+  assert.ok(!prompt(server.requests[0].body).includes('laptop'));
+  assert.ok(prompt(laptop.requests[0].body).includes('laptop'));
+  // Proposals are never run, wherever the bot is.
+  assert.match(prompt(server.requests[0].body), /tidak dijalankan/);
+});
+
+test('earlier turns of the chat are sent before the new question', async () => {
+  const { requests, fetchFn } = fakeGemini({ parts: [{ text: 'karena OFF' }] });
+
+  await investigateGemini({ ...(await appFolder()), history: [{ question: 'top up CM jalan?', answer: 'Tidak.' }] }, member, 'kenapa?', fetchFn);
+
+  const contents = requests[0].body.contents;
+  assert.deepEqual(contents.slice(0, 2), [
+    { role: 'user', parts: [{ text: 'top up CM jalan?' }] },
+    { role: 'model', parts: [{ text: 'Tidak.' }] },
+  ]);
+  assert.match(contents[2].parts[0].text, /kenapa\?/);
 });
 
 test('an exhausted quota is said plainly', async () => {

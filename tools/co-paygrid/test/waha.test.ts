@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groupPoller, wahaClient } from '../src/waha.ts';
-import type { IncomingMessage } from '../src/whatsapp.ts';
+import { chatPoller, wahaClient } from '../src/waha.ts';
+import type { IncomingMessage, WahaMessage } from '../src/whatsapp.ts';
 
 const config = { url: 'https://waha.test', apiKey: 'secret-key', session: 'co-paygrid' };
+const OVERVIEW = '/api/co-paygrid/chats/overview';
 
 /** A fake WAHA: answers by path, and remembers every request. */
 function fakeWaha(routes: Record<string, unknown>) {
@@ -16,42 +17,49 @@ function fakeWaha(routes: Record<string, unknown>) {
   return { calls, client: wahaClient(config, fetchFn) };
 }
 
-test('only new group messages from other people are passed on, once, oldest first', async () => {
-  const startedAt = 1_000_000_000_000;
-  const at = startedAt / 1000;
-  const { client } = fakeWaha({
-    '/api/co-paygrid/chats/': [
-      { id: 'b', timestamp: at + 20, participant: '62822@c.us', body: 'kedua' },
-      { id: 'a', timestamp: at + 10, participant: '62811@c.us', body: 'pertama' },
-      { id: 'old', timestamp: at - 60, participant: '62811@c.us', body: 'sebelum bot jalan' },
-      { id: 'me', timestamp: at + 30, fromMe: true, body: 'jawaban bot' },
-      { id: 'empty', timestamp: at + 40, participant: '62811@c.us', body: '' },
-    ],
-  });
-  const seen: IncomingMessage[] = [];
-  const poll = groupPoller(client, '120@g.us', (message) => seen.push(message), startedAt);
+const chats = (...entries: Array<[string, Partial<WahaMessage>]>) =>
+  entries.map(([id, lastMessage]) => ({ id, lastMessage }));
 
-  await poll();
-  await poll();
+/** Polls once for each overview, as if the chats changed in between. */
+async function receive(allowed: Map<string, string>, overviews: unknown[][], startedAt = 1_000_000, routes: Record<string, unknown> = {}) {
+  let round = 0;
+  const { client } = fakeWaha(routes);
+  const seen: IncomingMessage[] = [];
+  const poll = chatPoller({ ...client, lastMessages: async () => overviews[round++] as never }, allowed, (m) => seen.push(m), startedAt);
+  for (let i = 0; i < overviews.length; i++) await poll();
+  return seen;
+}
+
+test('only new messages from other people in allowed chats are passed on, once, and answered at the mapped chat', async () => {
+  const at = 2_000;
+  const allowed = new Map([['120@g.us', '120@g.us'], ['999@lid', '62811@c.us']]);
+  const first = chats(
+    ['120@g.us', { id: 'g1', timestamp: at, participant: '62822@c.us', body: 'di grup' }],
+    ['999@lid', { id: 'p1', timestamp: at, from: '62811@c.us', body: 'japri' }],
+    ['777@lid', { id: 'x1', timestamp: at, from: '777@lid', body: 'orang lain' }],
+  );
+  const second = chats(
+    ['120@g.us', { id: 'g2', timestamp: at + 5, fromMe: true, body: 'jawaban bot' }],
+    ['999@lid', { id: 'p2', timestamp: at - 3_000, from: '62811@c.us', body: 'sebelum bot jalan' }],
+  );
+
+  const seen = await receive(allowed, [first, first, second]);
 
   assert.deepEqual(seen.map((m) => [m.id, m.sender, m.text, m.chat]), [
-    ['a', '62811', 'pertama', '120@g.us'],
-    ['b', '62822', 'kedua', '120@g.us'],
+    ['g1', '62822', 'di grup', '120@g.us'],
+    ['p1', '62811', 'japri', '62811@c.us'],
   ]);
 });
 
 test('a lid sender and lid mentions are resolved to phone numbers', async () => {
-  const { client } = fakeWaha({
-    '/api/co-paygrid/chats/': [
-      { id: 'a', timestamp: 2_000, participant: '999@lid', body: '@555 cek', _data: { mentionedJidList: [{ _serialized: '555@lid' }] } },
-      { id: 'b', timestamp: 2_001, _data: { author: { _serialized: '404@lid' } }, body: 'halo' },
-    ],
+  const allowed = new Map([['120@g.us', '120@g.us']]);
+  const seen = await receive(allowed, [
+    chats(['120@g.us', { id: 'a', timestamp: 2_000, participant: '999@lid', body: '@555 cek', _data: { mentionedJidList: [{ _serialized: '555@lid' }] } }]),
+    chats(['120@g.us', { id: 'b', timestamp: 2_001, _data: { author: { _serialized: '404@lid' } }, body: 'halo' }]),
+  ], 1_000_000, {
     '/api/co-paygrid/lids/999%40lid': { lid: '999@lid', pn: '62811@c.us' },
     '/api/co-paygrid/lids/555%40lid': { lid: '555@lid', pn: '62800@c.us' },
   });
-  const seen: IncomingMessage[] = [];
-
-  await groupPoller(client, '120@g.us', (message) => seen.push(message), 1_000_000)();
 
   assert.equal(seen[0].sender, '62811');
   assert.deepEqual(seen[0].mentions, ['555', '62800']);
@@ -59,10 +67,40 @@ test('a lid sender and lid mentions are resolved to phone numbers', async () => 
   assert.equal(seen[1].sender, '');
 });
 
+test('the author and text of a replied-to message are read, in either WAHA shape', async () => {
+  const group = (message: Partial<WahaMessage>) => chats(['120@g.us', { participant: '62811@c.us', ...message }]);
+  const seen = await receive(new Map([['120@g.us', '120@g.us']]), [
+    group({ id: 'a', timestamp: 2_000, body: 'kenapa?', replyTo: { participant: '555@lid', body: 'Ada 6 jadwal.' } }),
+    group({ id: 'b', timestamp: 2_001, body: 'terus?', _data: { quotedParticipant: { _serialized: '62800@c.us' }, quotedMsg: { body: 'Siap.' } } }),
+    group({ id: 'c', timestamp: 2_002, body: 'biasa' }),
+  ], 1_000_000, { '/api/co-paygrid/lids/555%40lid': { lid: '555@lid', pn: '62800@c.us' } });
+
+  assert.deepEqual(seen.map((m) => [m.quotedAuthor, m.quotedText]), [
+    [['555', '62800'], 'Ada 6 jadwal.'],
+    [['62800'], 'Siap.'],
+    [[], ''],
+  ]);
+});
+
+test('learning a phone number maps its lid, even when WAHA cannot resolve lids', async () => {
+  const { client, calls } = fakeWaha({ '/api/contacts/check-exists': { numberExists: true, chatId: '999@lid' } });
+
+  assert.equal(await client.learn('62811'), '999@lid');
+  assert.equal(await client.toPhone('999@lid'), '62811');
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].url.endsWith('/api/contacts/check-exists?phone=62811&session=co-paygrid'));
+});
+
+test('the chat overview is read for the last message of each chat', async () => {
+  const { client } = fakeWaha({ [OVERVIEW]: [{ id: { _serialized: '120@g.us' }, lastMessage: { id: 'a' } }] });
+
+  assert.deepEqual(await client.lastMessages(), [{ id: { _serialized: '120@g.us' }, lastMessage: { id: 'a' } }]);
+});
+
 test('the bot ids come from the session, and a session that is not WORKING is an error', async () => {
   const working = fakeWaha({
     '/api/sessions/co-paygrid': { status: 'WORKING', me: { id: '62800@c.us' } },
-    '/api/co-paygrid/lids/pn/62800': { lid: '555@lid', pn: '62800@c.us' },
+    '/api/contacts/check-exists': { numberExists: true, chatId: '555@lid' },
   });
   assert.deepEqual(await working.client.botIds(), ['62800', '555']);
 

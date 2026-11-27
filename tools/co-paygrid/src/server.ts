@@ -1,9 +1,13 @@
 import { promises as fs } from 'node:fs';
+import { restartAlertBot } from './actions.ts';
 import { investigate, type AgentReply } from './agent.ts';
+import { createApprovals } from './approvals.ts';
+import { createMemory, toWhatsApp } from './chat.ts';
 import { loadConfig, type Member } from './config.ts';
 import { investigateGemini } from './gemini.ts';
-import { groupPoller, wahaClient } from './waha.ts';
-import { mentionsBot, stripMentions, type IncomingMessage } from './whatsapp.ts';
+import { RequestStore } from './requests.ts';
+import { chatPoller, wahaClient } from './waha.ts';
+import { addressedToBot, stripMentions, type IncomingMessage } from './whatsapp.ts';
 
 const POLL_MS = 4_000;
 const config = loadConfig();
@@ -28,53 +32,89 @@ async function withDailyContext(stateFile: string, answer: (resume?: string) => 
   return reply;
 }
 
-const ask = (member: Member, question: string): Promise<AgentReply> => {
-  const { gemini, paygridDir, stateFile } = config;
+// Gemini has no sessions of its own: the latest turns of each chat are sent along.
+const memory = createMemory();
+
+const ask = (chat: string, member: Member, question: string): Promise<AgentReply> => {
+  const { gemini, paygridDir, localTest, stateFile } = config;
   return gemini
-    ? investigateGemini({ gemini, paygridDir }, member, question)
+    ? investigateGemini({ gemini, paygridDir, localTest, history: memory.get(chat) }, member, question)
     : withDailyContext(stateFile, (resume) => investigate(config, member, question, resume));
 };
 
-/** A tagged message in the group: investigate read-only and answer. Proposals are shown, never run. */
-async function handleCoGroup(message: IncomingMessage): Promise<void> {
+// Off by default. The only action is a restart of the alert bot, after an owner approves it.
+const approvals = config.approvalsEnabled
+  ? createApprovals({
+      store: new RequestStore(config.requestsFile),
+      owners: [...config.co.members].filter(([, member]) => member.role === 'pemilik').map(([phone]) => phone),
+      send: waha.send,
+      run: (code) => restartAlertBot(code),
+    })
+  : null;
+
+/** A message meant for the bot: investigate read-only and answer in the same chat. Proposals are shown, never run. */
+async function answer(message: IncomingMessage): Promise<void> {
   const member = config.co.members.get(message.sender);
   if (!member) {
     console.warn(`[co] ignored message from a number not in MEMBERS (ends ${message.sender.slice(-4) || 'unknown'})`);
     return;
   }
 
-  const reply = await ask(member, stripMentions(message.text, botIds));
+  const text = stripMentions(message.text, botIds);
+  if (approvals && (await approvals(message, member, text))) {
+    console.log(`[co] approval command from ${member.name}`);
+    return;
+  }
+
+  // A reply may point at an older message than the memory holds, so it carries the text it answers.
+  const quoted = message.quotedText ? `(Membalas pesan ini: "${message.quotedText.slice(0, 1500)}")\n` : '';
+  await waha.typing(message.chat, true);
+  let reply: AgentReply;
+  try {
+    reply = await ask(message.chat, member, quoted + text);
+  } finally {
+    await waha.typing(message.chat, false);
+  }
   console.log(`[co] answered ${member.name}, ok=${reply.ok}`);
+  if (reply.ok) memory.add(message.chat, `Pengirim: ${member.name}\nPesan: ${text}`, reply.text);
   const proposal = reply.proposal
     ? `\n\n📝 Usulan, tidak dijalankan otomatis:\n${reply.proposal.summary}\n${reply.proposal.plan}\nRisiko: ${reply.proposal.risk}`
     : '';
-  await waha.send(config.co.groupId, `${member.name}, ${reply.text}${proposal}`);
+  // In the group the answer quotes the question, so it is clear who it is for.
+  await waha.send(message.chat, toWhatsApp(reply.text + proposal), message.chat.endsWith('@g.us') ? message.id : undefined);
 }
 
-if (!config.co.groupId) {
-  try {
-    await waha.botIds(); // Says plainly when the session still needs a QR scan.
+// The chats the bot reads, and where it answers: the group, and each member's private chat. All others are ignored.
+const allowed = new Map<string, string>();
+const poll = chatPoller(waha, allowed, (message) => {
+  if (addressedToBot(message, botIds)) jobs(() => answer(message));
+});
+
+/** Waits for a WORKING session, then finds the chat id of every member. */
+async function connect(): Promise<void> {
+  const ids = await waha.botIds();
+  const { groupId, members } = config.co;
+  if (groupId) {
+    allowed.set(groupId, groupId);
+  } else {
     const groups = await waha.groups();
     console.log(groups.length
-      ? `Isi WA_GROUP_ID di .env dengan salah satu:\n${groups.map((g) => `${g.id}  ${g.name}`).join('\n')}`
-      : 'Nomor bot belum ada di grup mana pun.');
-  } catch (error) {
-    console.error((error as Error).message);
+      ? `WA_GROUP_ID kosong, jadi hanya japri. Grup nomor bot:\n${groups.map((g) => `${g.id}  ${g.name}`).join('\n')}`
+      : 'WA_GROUP_ID kosong dan nomor bot belum ada di grup mana pun, jadi hanya japri.');
   }
-  process.exit(0);
+  for (const phone of members.keys()) {
+    const privateChat = `${phone}@c.us`;
+    allowed.set(await waha.learn(phone), privateChat);
+    allowed.set(privateChat, privateChat);
+  }
+  botIds = ids;
+  console.log(`Co PayGrid siap. AI: ${config.gemini ? config.gemini.model : config.model}. Anggota: ${members.size}.`);
 }
-
-const poll = groupPoller(waha, config.co.groupId, (message) => {
-  if (mentionsBot(message, botIds, /\bco[\s-]*paygrid\b/i)) jobs(() => handleCoGroup(message));
-});
 
 let lastError = '';
 async function tick(): Promise<void> {
   try {
-    if (botIds.length === 0) {
-      botIds = await waha.botIds();
-      console.log(`Co PayGrid siap. AI: ${config.gemini ? config.gemini.model : config.model}. Anggota: ${config.co.members.size}.`);
-    }
+    if (botIds.length === 0) await connect();
     await poll();
     lastError = '';
   } catch (error) {
