@@ -1,0 +1,22 @@
+{
+  "name": "discord-alert-wa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Meneruskan alert dari satu channel Discord ke grup WhatsApp lewat WAHA",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test \"test/*.test.js\"",
+    "test:send": "node scripts/send-test.js",
+    "groups": "node scripts/list-groups.js",
+    "channels": "node scripts/list-channels.js",
+    "start:keep": "node scripts/keep-running.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.0",
+    "dotenv": "^16.4.0"
+  }
+}

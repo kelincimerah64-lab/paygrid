@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+status.json
+restart-request.json
+.omc/
