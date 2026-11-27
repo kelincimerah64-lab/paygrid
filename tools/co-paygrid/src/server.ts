@@ -4,6 +4,7 @@ import { investigate, type AgentReply } from './agent.ts';
 import { createApprovals } from './approvals.ts';
 import { createMemory, toWhatsApp } from './chat.ts';
 import { loadConfig, type Member } from './config.ts';
+import { createFeatureRequests, FeatureStore } from './features.ts';
 import { investigateGemini } from './gemini.ts';
 import { RequestStore } from './requests.ts';
 import { chatPoller, wahaClient } from './waha.ts';
@@ -42,11 +43,27 @@ const ask = (chat: string, member: Member, question: string): Promise<AgentReply
     : withDailyContext(stateFile, (resume) => investigate(config, member, question, resume));
 };
 
+const owners = [...config.co.members].filter(([, member]) => member.role === 'pemilik').map(([phone]) => phone);
+
+// Recorded and decided by command; the AI only writes a read-only draft for the owner.
+const features = createFeatureRequests({
+  store: new FeatureStore(config.featuresFile),
+  owners,
+  send: waha.send,
+  draft: async (wanted, member) => {
+    const reply = await ask(`draft:${Date.now()}`, member, `Susun draf singkat untuk permintaan fitur PayGrid berikut. Cek dulu kodenya.
+Tulis tiga bagian: "Sudah ada" (apa yang sudah ada di kode), "Kemungkinan diubah" (file atau halaman), dan "Perlu ditanyakan". Paling banyak 12 baris. Jangan memanggil propose_action.
+Permintaan: "${wanted}"`);
+    if (!reply.ok) throw new Error('draft failed');
+    return toWhatsApp(reply.text);
+  },
+});
+
 // Off by default. The only action is a restart of the alert bot, after an owner approves it.
 const approvals = config.approvalsEnabled
   ? createApprovals({
       store: new RequestStore(config.requestsFile),
-      owners: [...config.co.members].filter(([, member]) => member.role === 'pemilik').map(([phone]) => phone),
+      owners,
       send: waha.send,
       run: (code) => restartAlertBot(code),
     })
@@ -61,6 +78,10 @@ async function answer(message: IncomingMessage): Promise<void> {
   }
 
   const text = stripMentions(message.text, botIds);
+  if (await features(message, member, text)) {
+    console.log(`[co] feature request command from ${member.name}`);
+    return;
+  }
   if (approvals && (await approvals(message, member, text))) {
     console.log(`[co] approval command from ${member.name}`);
     return;

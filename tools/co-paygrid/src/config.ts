@@ -49,6 +49,7 @@ export function loadConfig() {
     // True lets owners approve the fixed actions (restart the alert bot) from a private chat.
     approvalsEnabled: process.env.APPROVALS_ENABLED === 'true',
     requestsFile: process.env.REQUESTS_FILE?.trim() || './requests.json',
+    featuresFile: process.env.FEATURES_FILE?.trim() || './features.json',
   };
 }
 

@@ -10,6 +10,10 @@ It reads, and shows proposals. The one thing it can do, only with `APPROVALS_ENA
 2. Every few seconds the bot reads the newest message of the group and of each member's private chat; all other chats are ignored.
 3. The agent investigates with read-only tools and answers in the group.
 
+## Feature requests
+
+A member types `request fitur: <what is wanted>`. It is recorded in `features.json` with a code, and the owner receives it privately with a short draft the AI writes from the code. The owner answers `terima <code>`, `tolak <code> <reason>` or `selesai <code>` in private; the requester is told. Anyone listed can ask `daftar request`. No code is changed.
+
 ## Tools
 
 | Tool | What it reads |
