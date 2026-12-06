@@ -46,7 +46,7 @@ test('a tool call is run on the app folder and its result goes back to the model
   assert.equal(requests[0].body.stream, false);
   assert.ok(requests[0].signal, 'a timeout signal is set');
   assert.deepEqual(requests[0].body.tools.map((t: { function: { name: string } }) => t.function.name),
-    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'get_alert_bot_status', 'check_health', 'get_paygrid_report', 'top_merchants', 'agent_fee', 'check_merchant_withdrawals', 'find_withdrawal_problems', 'find_transaction', 'propose_action']);
+    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'get_alert_bot_status', 'check_health', 'get_paygrid_report', 'top_merchants', 'top_agents', 'agent_fee', 'check_merchant_withdrawals', 'find_withdrawal_problems', 'find_transaction', 'propose_action']);
   assert.equal(requests[0].body.tools[0].type, 'function');
   // The model's own turn is echoed, then the tool result with the call id.
   const sent = requests[1].body.messages;

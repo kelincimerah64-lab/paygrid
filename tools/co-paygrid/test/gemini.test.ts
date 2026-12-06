@@ -37,7 +37,7 @@ test('a tool call is run on the app folder and its result goes back to the model
   assert.equal(requests[0].headers['x-goog-api-key'], 'g-key');
   assert.ok(!requests[0].url.includes('g-key'));
   assert.deepEqual(requests[0].body.tools[0].functionDeclarations.map((f: { name: string }) => f.name),
-    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'get_alert_bot_status', 'check_health', 'get_paygrid_report', 'top_merchants', 'agent_fee', 'check_merchant_withdrawals', 'find_withdrawal_problems', 'find_transaction', 'propose_action']);
+    ['read_code', 'search_code', 'get_logs', 'get_bot_status', 'get_alert_bot_status', 'check_health', 'get_paygrid_report', 'top_merchants', 'top_agents', 'agent_fee', 'check_merchant_withdrawals', 'find_withdrawal_problems', 'find_transaction', 'propose_action']);
   // The model's own turn is echoed unchanged (Gemini needs its thought signature), then the tool result.
   assert.deepEqual(requests[1].body.contents[1].parts, [call]);
   const result = requests[1].body.contents[2].parts[0].functionResponse;

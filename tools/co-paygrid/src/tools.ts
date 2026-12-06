@@ -8,6 +8,7 @@ import { alertBotReport } from './alert-bot.ts';
 import { healthReport } from './health.ts';
 import { maskPersonal, redact, resolveReadablePath, SEARCH_ROOTS } from './guard.ts';
 import { AGENT_FEE_PREFIX, agentFee, paygridReport, TOP_MERCHANTS_PREFIX, topMerchants } from './report.ts';
+import { TOP_AGENTS_PREFIX, topAgents } from './top-agents.ts';
 import { findTransaction } from './transaction.ts';
 import { withdrawalCheck, withdrawalProblems } from './withdrawals.ts';
 import type { Proposal } from './requests.ts';
@@ -15,11 +16,13 @@ import type { Proposal } from './requests.ts';
 const run = promisify(execFile);
 const TOP_MERCHANTS_TOOL = 'top_merchants';
 const AGENT_FEE_TOOL = 'agent_fee';
+const TOP_AGENTS_TOOL = 'top_agents';
 
 /** Tools whose text is already the finished answer, and how that text starts. The agent loop sends it on as it is. */
 export const FINAL_ANSWER_TOOLS: Record<string, string> = {
   [TOP_MERCHANTS_TOOL]: TOP_MERCHANTS_PREFIX,
   [AGENT_FEE_TOOL]: AGENT_FEE_PREFIX,
+  [TOP_AGENTS_TOOL]: TOP_AGENTS_PREFIX,
 };
 
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: redact(value) }] });
@@ -207,13 +210,25 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
 
   const getTopMerchants = tool(
     TOP_MERCHANTS_TOOL,
-    'The top 10 merchants (toko) from the live database, as a finished list for the chat. Use for "toko/merchant terbanyak", "teratas", "paling ramai", "siapa transaksi terbanyak". by "jumlah" = most successful top-ups, by "nominal" = biggest amount. Without dates it covers today in WIB. Send its text as the answer, unchanged.',
+    'The top 10 MERCHANTS (toko, single stores; for agents use top_agents) from the live database, as a finished list for the chat. Use for "toko/merchant terbanyak", "teratas", "paling ramai", "siapa transaksi terbanyak". by "jumlah" = most successful top-ups, by "nominal" = biggest amount. Without dates it covers today in WIB. Send its text as the answer, unchanged.',
     {
       by: z.enum(['jumlah', 'nominal']).describe('"jumlah" for most transactions, "nominal" for biggest amount. Use "jumlah" when unclear.'),
       from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
       to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
     },
     async ({ by, ...period }) => text(await topMerchants(by, period)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const getTopAgents = tool(
+    TOP_AGENTS_TOOL,
+    'The top 10 AGENTS (agen, each with all its merchants together) from the live database, as a finished list for the chat. Use for "agen teratas", "agen mana yang paling banyak/top". For single stores use top_merchants. by "jumlah" = most successful top-ups, by "nominal" = biggest amount. Without dates it covers today in WIB. Send its text as the answer, unchanged.',
+    {
+      by: z.enum(['jumlah', 'nominal']).describe('"jumlah" for most transactions, "nominal" for biggest amount. Use "nominal" when unclear.'),
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
+    },
+    async ({ by, ...period }) => text(await topAgents(by, period)),
     { annotations: { readOnlyHint: true, openWorldHint: true } },
   );
 
@@ -276,7 +291,7 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
     },
   );
 
-  const readers = [readCode, searchCode, getLogs, getBotStatus, getAlertBotStatus, checkHealth, getPaygridReport, getTopMerchants, getAgentFee, checkMerchantWithdrawals, findWithdrawalProblems, lookupTransaction];
+  const readers = [readCode, searchCode, getLogs, getBotStatus, getAlertBotStatus, checkHealth, getPaygridReport, getTopMerchants, getTopAgents, getAgentFee, checkMerchantWithdrawals, findWithdrawalProblems, lookupTransaction];
   return onProposal ? [...readers, proposeAction] : readers;
 }
 
