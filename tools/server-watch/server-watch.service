@@ -1,0 +1,15 @@
+[Unit]
+Description=PayGrid server watch (alerts to WhatsApp)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/server-watch/watch.sh
+StateDirectory=server-watch
+TimeoutStartSec=90
+# Root is needed for the MySQL connection that stays free when the database is full, and to read two .env files.
+# Everything else is locked down: it can write only to its own state folder.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
