@@ -109,6 +109,7 @@ Route::post('/tickets/{ticket}/close', [MaWaTicketController::class, 'close'])->
 
 Route::middleware(['auth', 'role:superadmin'])->group(function () {
 Route::get('/superadmin', [SuperadminController::class, 'page'])->name('superadmin.overview');
+Route::get('/superadmin/integrations/status', [SuperadminController::class, 'integrationStatus'])->name('superadmin.integrations.status');
 Route::get('/superadmin/{page}', [SuperadminController::class, 'page'])->name('superadmin.page');
 Route::post('/superadmin/ma', [SuperadminController::class, 'storeMa'])->middleware('throttle:dashboard-writes')->name('superadmin.ma.store');
 Route::post('/superadmin/ma/{user}', [SuperadminController::class, 'updateMa'])->middleware('throttle:dashboard-writes')->name('superadmin.ma.update');
