@@ -29,6 +29,7 @@ export function parseMembers(raw: string): Map<string, Member> {
 
 export function loadConfig() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const llmBaseUrl = process.env.LLM_BASE_URL?.trim();
   return {
     paygridDir: required('PAYGRID_DIR'),
     // Set on a developer machine, so answers say they come from a local copy.
@@ -38,7 +39,9 @@ export function loadConfig() {
       apiKey: required('WAHA_API_KEY'),
       session: process.env.WAHA_SESSION?.trim() || 'co-paygrid',
     },
-    // With a Gemini key the bot answers through Gemini; without one it uses the Claude agent.
+    // A self-hosted OpenAI-compatible server (Ollama). Blank LLM_BASE_URL switches it off, which is the rollback to Gemini or Claude.
+    llm: llmBaseUrl ? { baseUrl: llmBaseUrl.replace(/\/+$/, ''), apiKey: required('LLM_API_KEY'), model: required('LLM_MODEL') } : null,
+    // Without LLM_BASE_URL, a Gemini key makes the bot answer through Gemini; without one it uses the Claude agent.
     gemini: geminiKey ? { apiKey: geminiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' } : null,
     // Group and members may stay empty until the number is linked: the bot then prints the group ids.
     co: { groupId: process.env.WA_GROUP_ID?.trim() ?? '', members: parseMembers(process.env.MEMBERS ?? '') },

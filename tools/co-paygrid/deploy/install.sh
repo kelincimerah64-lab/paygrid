@@ -33,7 +33,7 @@ fi
 
 echo "== Menyalin file baru"
 mkdir -p "$DEST"
-cp -r "$SRC/src" "$SRC/test" "$SRC/package.json" "$SRC/package-lock.json" "$SRC/tsconfig.json" "$SRC/.env.example" "$SRC/README.md" "$DEST/"
+cp -r "$SRC/src" "$SRC/test" "$SRC/knowledge" "$SRC/package.json" "$SRC/package-lock.json" "$SRC/tsconfig.json" "$SRC/.env.example" "$SRC/README.md" "$DEST/"
 
 # Keep an existing .env and add the settings it does not have yet.
 [ -f "$DEST/.env" ] || cp "$SRC/.env.example" "$DEST/.env"

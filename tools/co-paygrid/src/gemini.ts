@@ -3,6 +3,7 @@ import { INVESTIGATE_PROMPT, type AgentReply } from './agent.ts';
 import type { Turn } from './chat.ts';
 import type { Config, Member } from './config.ts';
 import { redact } from './guard.ts';
+import { loadKnowledge } from './knowledge.ts';
 import type { Proposal } from './requests.ts';
 import { paygridToolList } from './tools.ts';
 
@@ -10,10 +11,10 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 const MAX_TURNS = 10;
 const RETRIES = 2;
 
-const PROPOSAL_NOTE = `## Usulan
+export const PROPOSAL_NOTE = `## Usulan
 Usulan tidak dikirim untuk disetujui dan tidak dijalankan, jadi jangan menulis "menunggu persetujuan".`;
 
-const LOCAL_NOTE = `## Mode tes
+export const LOCAL_NOTE = `## Mode tes
 Kamu membaca salinan kode dan log di laptop pengembang, BUKAN server produksi. Kalau menjawab soal kondisi, status, atau log, sebutkan itu sekali, singkat. Jangan disebut di obrolan lain.
 Pengecualian: angka dari get_paygrid_report adalah data live server produksi, jadi jangan sebut "mode tes" untuk angka itu.`;
 
@@ -73,6 +74,7 @@ export async function investigateGemini(
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: [
             INVESTIGATE_PROMPT, PROPOSAL_NOTE, ...(settings.localTest ? [LOCAL_NOTE] : []),
+            ...[await loadKnowledge()].filter(Boolean),
             // So "kemarin" or "bulan ini" can be turned into dates.
             `Tanggal hari ini (WIB): ${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })}`,
           ].join('\n\n') }] },

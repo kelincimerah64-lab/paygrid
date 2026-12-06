@@ -3,6 +3,7 @@
 import { investigate } from './agent.ts';
 import type { Config } from './config.ts';
 import { investigateGemini } from './gemini.ts';
+import { investigateLlm } from './llm.ts';
 
 const question = process.argv.slice(2).join(' ').trim();
 if (!question) {
@@ -18,7 +19,10 @@ const config = {
 
 const member = { name: process.env.ASK_AS ?? 'Farrel', role: 'pemilik' as const };
 const apiKey = process.env.GEMINI_API_KEY?.trim();
-const reply = apiKey
+const llmBaseUrl = process.env.LLM_BASE_URL?.trim();
+const reply = llmBaseUrl
+  ? await investigateLlm({ llm: { baseUrl: llmBaseUrl.replace(/\/+$/, ''), apiKey: process.env.LLM_API_KEY?.trim() ?? '', model: process.env.LLM_MODEL?.trim() ?? '' }, paygridDir: config.paygridDir, localTest: process.env.LOCAL_TEST === 'true' }, member, question)
+  : apiKey
   ? await investigateGemini({ gemini: { apiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' }, paygridDir: config.paygridDir, localTest: process.env.LOCAL_TEST === 'true' }, member, question)
   : await investigate(config, member, question);
 

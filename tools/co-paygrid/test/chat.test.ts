@@ -43,6 +43,9 @@ test('a reply quotes the question when asked to, falls back without it, and typi
   await client.send('120@g.us', 'halo', 'msg-2');
   assert.deepEqual(calls.at(-1)!.body, { session: 's', chatId: '120@g.us', text: 'halo' });
 
+  await client.send('120@g.us', '@62811 halo', 'msg-3', ['62811@c.us']);
+  assert.deepEqual(calls.at(-1)!.body, { session: 's', chatId: '120@g.us', text: '@62811 halo', mentions: ['62811@c.us'] });
+
   await client.typing('120@g.us', true);
   await client.typing('120@g.us', false);
   assert.deepEqual(calls.slice(-2).map((c) => c.path), ['/api/startTyping', '/api/stopTyping']);

@@ -6,6 +6,8 @@ import { createMemory, toWhatsApp } from './chat.ts';
 import { loadConfig, type Member } from './config.ts';
 import { createFeatureRequests, FeatureStore } from './features.ts';
 import { investigateGemini } from './gemini.ts';
+import { maskPersonal, redact } from './guard.ts';
+import { investigateLlm } from './llm.ts';
 import { RequestStore } from './requests.ts';
 import { chatPoller, wahaClient } from './waha.ts';
 import { addressedToBot, stripMentions, type IncomingMessage } from './whatsapp.ts';
@@ -37,7 +39,8 @@ async function withDailyContext(stateFile: string, answer: (resume?: string) => 
 const memory = createMemory();
 
 const ask = (chat: string, member: Member, question: string): Promise<AgentReply> => {
-  const { gemini, paygridDir, localTest, stateFile } = config;
+  const { llm, gemini, paygridDir, localTest, stateFile } = config;
+  if (llm) return investigateLlm({ llm, paygridDir, localTest, history: memory.get(chat) }, member, question);
   return gemini
     ? investigateGemini({ gemini, paygridDir, localTest, history: memory.get(chat) }, member, question)
     : withDailyContext(stateFile, (resume) => investigate(config, member, question, resume));
@@ -96,13 +99,20 @@ async function answer(message: IncomingMessage): Promise<void> {
   } finally {
     await waha.typing(message.chat, false);
   }
-  console.log(`[co] answered ${member.name}, ok=${reply.ok}`);
+  // The question and the answer go in the log too (cut short, phone numbers and secrets hidden), so a wrong answer can be traced.
+  const preview = (value: string) => maskPersonal(redact(value)).replace(/\s+/g, ' ').slice(0, 300);
+  console.log(`[co] answered ${member.name}, ok=${reply.ok}, tanya="${preview(text)}" jawab="${preview(reply.text)}"`);
   if (reply.ok) memory.add(message.chat, `Pengirim: ${member.name}\nPesan: ${text}`, reply.text);
   const proposal = reply.proposal
     ? `\n\n📝 Usulan, tidak dijalankan otomatis:\n${reply.proposal.summary}\n${reply.proposal.plan}\nRisiko: ${reply.proposal.risk}`
     : '';
-  // In the group the answer quotes the question, so it is clear who it is for.
-  await waha.send(message.chat, toWhatsApp(reply.text + proposal), message.chat.endsWith('@g.us') ? message.id : undefined);
+  const answerText = toWhatsApp(reply.text + proposal);
+  if (!message.chat.endsWith('@g.us')) {
+    await waha.send(message.chat, answerText);
+    return;
+  }
+  // In the group the answer quotes the question and tags who asked.
+  await waha.send(message.chat, `@${message.sender} ${answerText}`, message.id, [`${message.sender}@c.us`]);
 }
 
 // The chats the bot reads, and where it answers: the group, and each member's private chat. All others are ignored.
@@ -129,7 +139,7 @@ async function connect(): Promise<void> {
     allowed.set(privateChat, privateChat);
   }
   botIds = ids;
-  console.log(`Co PayGrid siap. AI: ${config.gemini ? config.gemini.model : config.model}. Anggota: ${members.size}.`);
+  console.log(`Co PayGrid siap. AI: ${config.llm ? `${config.llm.model} (lokal)` : config.gemini ? config.gemini.model : config.model}. Anggota: ${members.size}.`);
 }
 
 let lastError = '';
@@ -137,6 +147,7 @@ async function tick(): Promise<void> {
   try {
     if (botIds.length === 0) await connect();
     await poll();
+    if (lastError) console.log('[waha] tersambung lagi');
     lastError = '';
   } catch (error) {
     // Say each problem once, not every few seconds.

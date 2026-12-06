@@ -22,7 +22,8 @@ A member types `request fitur: <what is wanted>`. It is recorded in `features.js
 | `get_logs` | The last 4 MB of `storage/logs/laravel.log`, filtered by a word (default `ERROR`) |
 | `read_code`, `search_code` | Files under `app`, `bootstrap`, `config`, `database`, `docs`, `resources`, `routes` and `tests` only |
 | `get_alert_bot_status` | The status file of the Discord to WhatsApp alert bot (running, counts, latest alert titles) and its WAHA session state |
-| `get_paygrid_report` | Totals from the live database through the fixed read-only script `src/report.php`: merchants, top-ups, withdrawals, support tickets, balances, top merchants, agents and users by role. No customer data. Needs `DATA_SSH` (laptop) or `DATA_LOCAL=true`; on the installed server service the app `.env` is hidden, so it does not work there yet |
+| `get_paygrid_report` | Totals from the live database through the fixed read-only script `src/report.php`: merchants, top-ups, withdrawals, support tickets, balances, top merchants, agents and users by role. No customer data. Needs `DATA_SSH` (laptop) or `DATA_LOCAL=true`. On the server the app `.env` stays hidden: run `sudo bash deploy/db-readonly-user.sh` once, which creates the MariaDB user `paygrid_co` (SELECT on the listed columns only, 3 connections) and puts its settings in the service `.env` |
+| `check_health` | One GET per address in `HEALTH_URLS` (web, mobile pages, `/up`: status and speed), plus the file `WATCH_STATUS_FILE` that `tools/server-watch` writes every 2 minutes: database connections, stuck jobs, Telegram webhook backlog, alert bot |
 | `check_merchant_withdrawals` | Why one merchant's withdrawals fail, through the fixed read-only script `src/withdrawals.php`: status counts, failure groups, retry pattern, pending items. Account numbers and owner names are never printed |
 | `find_withdrawal_problems` | All merchants, through `src/withdrawal-problems.php`: repeated failures to one destination, merchants where most withdrawals fail, long-pending items. Only when asked |
 | `find_transaction` | One top-up or withdrawal by gateway id, reference or RRN, through `src/transaction.php`. No customer or bank account data |
@@ -67,7 +68,7 @@ sudo journalctl -u co-paygrid -n 30 --no-pager
 ```
 
 - Stop any other copy of the bot first: two copies on one WhatsApp session both answer.
-- The app's `.env` is hidden from the service, so `get_bot_status` cannot report the webhook and database. Removing `InaccessiblePaths` from the unit turns that on, and also lets the service read those secrets.
+- The app's `.env` stays hidden from the service. The data tools use their own read-only database user (`deploy/db-readonly-user.sh`), and the webhook state comes from the server watch.
 - Log lines are sent to the AI provider with emails, phone numbers and long numbers hidden. Names and other details are not hidden.
 - Turn it off with `sudo systemctl disable --now co-paygrid`. An old version is kept in `/opt/co-paygrid-backup-<time>`.
 

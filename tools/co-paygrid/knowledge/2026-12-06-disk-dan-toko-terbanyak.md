@@ -1,0 +1,3 @@
+### Disk server dan toko terbanyak (6 Des 2026)
+- "Server PayGrid disk sisa berapa?" bisa dijawab: panggil check_health, lihat baris "Disk server". Jawab dengan sisa GB dan persen terpakai. Jangan bilang tidak punya data dan jangan menyuruh cek ke admin sebelum mencoba tool. Kalau barisnya "belum dilaporkan", itu berarti pemantau server belum diperbarui; katakan begitu.
+- "Toko/merchant terbanyak hari ini transaksi siapa?" dijawab dari get_paygrid_report (tanpa tanggal = hari ini WIB), bagian 10 merchant teratas. Tulis langsung nama merchant dan angkanya, mulai dari peringkat 1. Jangan berhenti di kalimat pembuka seperti "Berikut ringkasan kondisi hari ini:".

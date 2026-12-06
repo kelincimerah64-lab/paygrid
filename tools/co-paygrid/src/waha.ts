@@ -65,9 +65,12 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
         name: g.subject ?? g.name ?? g.groupMetadata?.subject ?? '',
       }));
     },
-    /** Sends text, quoting a message when its id is given. A refused quote is retried without it. */
-    async send(chat: string, text: string, replyTo?: string): Promise<void> {
-      const message = { session: config.session, chatId: chat, text };
+    /**
+     * Sends text, quoting a message when its id is given. A refused quote is retried without it.
+     * A mention needs both "@<number>" in the text and that number's chat id in mentions.
+     */
+    async send(chat: string, text: string, replyTo?: string, mentions?: string[]): Promise<void> {
+      const message = { session: config.session, chatId: chat, text, ...(mentions?.length ? { mentions } : {}) };
       if (replyTo) {
         try {
           await call('/api/sendText', { ...message, reply_to: replyTo });

@@ -5,13 +5,23 @@ import { promisify } from 'node:util';
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { alertBotReport } from './alert-bot.ts';
+import { healthReport } from './health.ts';
 import { maskPersonal, redact, resolveReadablePath, SEARCH_ROOTS } from './guard.ts';
-import { paygridReport } from './report.ts';
+import { AGENT_FEE_PREFIX, agentFee, paygridReport, TOP_MERCHANTS_PREFIX, topMerchants } from './report.ts';
 import { findTransaction } from './transaction.ts';
 import { withdrawalCheck, withdrawalProblems } from './withdrawals.ts';
 import type { Proposal } from './requests.ts';
 
 const run = promisify(execFile);
+const TOP_MERCHANTS_TOOL = 'top_merchants';
+const AGENT_FEE_TOOL = 'agent_fee';
+
+/** Tools whose text is already the finished answer, and how that text starts. The agent loop sends it on as it is. */
+export const FINAL_ANSWER_TOOLS: Record<string, string> = {
+  [TOP_MERCHANTS_TOOL]: TOP_MERCHANTS_PREFIX,
+  [AGENT_FEE_TOOL]: AGENT_FEE_PREFIX,
+};
+
 const text = (value: string) => ({ content: [{ type: 'text' as const, text: redact(value) }] });
 const MAX_SEARCH_HITS = 50;
 const MAX_FILE_BYTES = 512 * 1024;
@@ -138,7 +148,11 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
           }));
         }
       } catch (error) {
-        parts.push(`Telegram webhook: could not check (${(error as Error).message})`);
+        // On the server the app .env is hidden from this service. The server watch may read it, so it reports the webhook instead.
+        const seen = await fs.readFile(process.env.WATCH_STATUS_FILE ?? '', 'utf8').then((raw) => JSON.parse(raw) as { updatedAt?: string; webhook?: unknown }, () => null);
+        parts.push(seen?.webhook
+          ? `Telegram webhook (dari pemantau server, ${seen.updatedAt}): ${JSON.stringify(seen.webhook)}`
+          : `Telegram webhook: could not check (${(error as Error).message})`);
       }
 
       try {
@@ -170,15 +184,48 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
     { annotations: { readOnlyHint: true, openWorldHint: true } },
   );
 
+  const checkHealth = tool(
+    'check_health',
+    'Is the PayGrid web, the mobile pages and the Telegram bot up? One GET per configured address (status and speed), plus what the server watch last saw: database connections, stuck scheduled jobs, the Telegram webhook backlog, the alert bot and the free disk space of the server. Use for "apakah web/mobile/bot normal?" and for "disk server sisa berapa?".',
+    {},
+    async () => text(await healthReport()),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
   const getPaygridReport = tool(
     'get_paygrid_report',
-    'Totals from the live PayGrid database for a period in WIB: merchants, top-ups by status and gateway (count and amount), withdrawals, support tickets, gateway balances, the top 10 merchants by volume, agents and users by role. No customer data. Without dates it covers today.',
+    'Totals from the live PayGrid database for a period in WIB: merchants, top-ups by status and gateway (count and amount), withdrawals, support tickets, gateway balances, the top 10 merchants by volume, agents and users by role, and the total fee (top-ups and withdrawals), also per merchant when filtered by merchant or agent. No customer data. Without dates it covers today.',
     {
       from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
       to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
       merchant: z.string().optional().describe('Limit to merchants whose name contains this, e.g. "Agent 5758"'),
+      agent: z.string().optional().describe('Limit to the merchants of the agent (agen) whose name or code contains this, e.g. "EPC". Use this, not merchant, when the question says "agen".'),
     },
     async (input) => text(await paygridReport(input)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const getTopMerchants = tool(
+    TOP_MERCHANTS_TOOL,
+    'The top 10 merchants (toko) from the live database, as a finished list for the chat. Use for "toko/merchant terbanyak", "teratas", "paling ramai", "siapa transaksi terbanyak". by "jumlah" = most successful top-ups, by "nominal" = biggest amount. Without dates it covers today in WIB. Send its text as the answer, unchanged.',
+    {
+      by: z.enum(['jumlah', 'nominal']).describe('"jumlah" for most transactions, "nominal" for biggest amount. Use "jumlah" when unclear.'),
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
+    },
+    async ({ by, ...period }) => text(await topMerchants(by, period)),
+    { annotations: { readOnlyHint: true, openWorldHint: true } },
+  );
+
+  const getAgentFee = tool(
+    AGENT_FEE_TOOL,
+    'The fee of one agent (agen) over a period, as a finished text for the chat: fee from successful top-ups, fee from completed withdrawals, and the top-up fee merchant by merchant. Use for "fee agen X", "total fee agen X bulan November". Send its text as the answer, unchanged. Dates are in WIB; without dates it covers today.',
+    {
+      agent: z.string().min(2).describe('Agent name or code, e.g. "EPC"'),
+      from: z.string().optional().describe('First day, YYYY-MM-DD in WIB'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD in WIB. At most 92 days after "from".'),
+    },
+    async (input) => text(await agentFee(input)),
     { annotations: { readOnlyHint: true, openWorldHint: true } },
   );
 
@@ -229,7 +276,7 @@ export function paygridToolList(paygridDir: string, onProposal?: (proposal: Prop
     },
   );
 
-  const readers = [readCode, searchCode, getLogs, getBotStatus, getAlertBotStatus, getPaygridReport, checkMerchantWithdrawals, findWithdrawalProblems, lookupTransaction];
+  const readers = [readCode, searchCode, getLogs, getBotStatus, getAlertBotStatus, checkHealth, getPaygridReport, getTopMerchants, getAgentFee, checkMerchantWithdrawals, findWithdrawalProblems, lookupTransaction];
   return onProposal ? [...readers, proposeAction] : readers;
 }
 
