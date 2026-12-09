@@ -9,8 +9,9 @@ import { investigateGemini } from './gemini.ts';
 import { maskPersonal, redact } from './guard.ts';
 import { investigateLlm } from './llm.ts';
 import { RequestStore } from './requests.ts';
+import { recordBalance } from './saldo.ts';
 import { chatPoller, wahaClient } from './waha.ts';
-import { addressedToBot, stripMentions, type IncomingMessage } from './whatsapp.ts';
+import { addressedToBot, stripMentions, type DownloadedImage, type IncomingMessage } from './whatsapp.ts';
 
 const POLL_MS = 4_000;
 const config = loadConfig();
@@ -38,9 +39,9 @@ async function withDailyContext(stateFile: string, answer: (resume?: string) => 
 // Gemini has no sessions of its own: the latest turns of each chat are sent along.
 const memory = createMemory();
 
-const ask = (chat: string, member: Member, question: string): Promise<AgentReply> => {
+const ask = (chat: string, member: Member, question: string, images: DownloadedImage[] = []): Promise<AgentReply> => {
   const { llm, gemini, paygridDir, localTest, stateFile } = config;
-  if (llm) return investigateLlm({ llm, paygridDir, localTest, history: memory.get(chat) }, member, question);
+  if (llm) return investigateLlm({ llm, paygridDir, localTest, history: memory.get(chat), images }, member, question);
   return gemini
     ? investigateGemini({ gemini, paygridDir, localTest, history: memory.get(chat) }, member, question)
     : withDailyContext(stateFile, (resume) => investigate(config, member, question, resume));
@@ -94,15 +95,23 @@ async function answer(message: IncomingMessage): Promise<void> {
   const quoted = message.quotedText ? `(Membalas pesan ini: "${message.quotedText.slice(0, 1500)}")\n` : '';
   await waha.typing(message.chat, true);
   let reply: AgentReply;
+  let seen = 0;
   try {
-    reply = await ask(message.chat, member, quoted + text);
+    // A picture (mostly a screenshot) goes to the local model with the question. If it cannot be had or read, the model is told so.
+    const image = message.image ? await message.image().catch(() => null) : null;
+    const readable = Boolean(image && config.llm);
+    seen = readable ? 1 : 0;
+    const note = !message.image || readable ? '' : `\n(Pengirim melampirkan gambar, tetapi ${image ? 'AI yang aktif tidak bisa membaca gambar' : 'gambarnya tidak bisa diambil'}.)`;
+    const question = text || (message.image ? 'Tolong baca gambar ini dan jelaskan isinya.' : text);
+    reply = await ask(message.chat, member, quoted + question + note, image && readable ? [image] : []);
   } finally {
     await waha.typing(message.chat, false);
   }
   // The question and the answer go in the log too (cut short, phone numbers and secrets hidden), so a wrong answer can be traced.
   const preview = (value: string) => maskPersonal(redact(value)).replace(/\s+/g, ' ').slice(0, 300);
-  console.log(`[co] answered ${member.name}, ok=${reply.ok}, tanya="${preview(text)}" jawab="${preview(reply.text)}"`);
-  if (reply.ok) memory.add(message.chat, `Pengirim: ${member.name}\nPesan: ${text}`, reply.text);
+  console.log(`[co] answered ${member.name}, ok=${reply.ok}${message.image ? `, gambar=${seen ? 'dibaca' : 'tidak terbaca'}` : ''}, tanya="${preview(text)}" jawab="${preview(reply.text)}"`);
+  // The picture itself is not kept: the history only notes that there was one.
+  if (reply.ok) memory.add(message.chat, `Pengirim: ${member.name}\nPesan: ${text}${seen ? ' [melampirkan gambar]' : ''}`, reply.text);
   const proposal = reply.proposal
     ? `\n\n📝 Usulan, tidak dijalankan otomatis:\n${reply.proposal.summary}\n${reply.proposal.plan}\nRisiko: ${reply.proposal.risk}`
     : '';
@@ -118,6 +127,14 @@ async function answer(message: IncomingMessage): Promise<void> {
 // The chats the bot reads, and where it answers: the group, and each member's private chat. All others are ignored.
 const allowed = new Map<string, string>();
 const poll = chatPoller(waha, allowed, (message) => {
+  // The balance group is only read: whatever is written there, the bot never answers in it.
+  if (config.saldo && message.chat === config.saldo.groupId) {
+    const saldo = config.saldo;
+    jobs(async () => {
+      if (await recordBalance(message, saldo)) console.log(`[co] balance report from ${message.senderName || 'unknown'} sent to PayGrid`);
+    });
+    return;
+  }
   if (addressedToBot(message, botIds)) jobs(() => answer(message));
 });
 
@@ -133,6 +150,7 @@ async function connect(): Promise<void> {
       ? `WA_GROUP_ID kosong, jadi hanya japri. Grup nomor bot:\n${groups.map((g) => `${g.id}  ${g.name}`).join('\n')}`
       : 'WA_GROUP_ID kosong dan nomor bot belum ada di grup mana pun, jadi hanya japri.');
   }
+  if (config.saldo) allowed.set(config.saldo.groupId, config.saldo.groupId);
   for (const phone of members.keys()) {
     const privateChat = `${phone}@c.us`;
     allowed.set(await waha.learn(phone), privateChat);

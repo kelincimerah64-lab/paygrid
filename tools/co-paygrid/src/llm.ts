@@ -7,6 +7,7 @@ import { redact } from './guard.ts';
 import { loadKnowledge } from './knowledge.ts';
 import type { Proposal } from './requests.ts';
 import { FINAL_ANSWER_TOOLS, paygridToolList } from './tools.ts';
+import type { DownloadedImage } from './whatsapp.ts';
 
 const MAX_TURNS = 10;
 const RETRIES = 2;
@@ -31,7 +32,8 @@ const CONTINUE = 'Jawabanmu berhenti sebelum isinya. Tulis isinya sekarang dari 
 
 type Tool = ReturnType<typeof paygridToolList>[number];
 interface ToolCall { id?: string; function?: { name?: string; arguments?: string } }
-interface Message { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string }
+type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+interface Message { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | ContentPart[] | null; tool_calls?: ToolCall[]; tool_call_id?: string }
 
 export interface LlmSettings {
   llm: NonNullable<Config['llm']>;
@@ -40,6 +42,8 @@ export interface LlmSettings {
   localTest?: boolean;
   /** Earlier turns of the same chat, oldest first. */
   history?: Turn[];
+  /** Pictures that came with this question (the model reads them; they are not kept in the history). */
+  images?: DownloadedImage[];
   deadlineMs?: number;
 }
 
@@ -64,6 +68,12 @@ async function runTool(tools: Tool[], call: ToolCall): Promise<string> {
     return `Tool failed: ${redact((error as Error).message)}`;
   }
 }
+
+/** The question as text, or as text plus its pictures (data URIs, the form Ollama's OpenAI-compatible API reads). */
+const userContent = (text: string, images: DownloadedImage[]): string | ContentPart[] =>
+  images.length === 0
+    ? text
+    : [{ type: 'text', text }, ...images.map((image): ContentPart => ({ type: 'image_url', image_url: { url: `data:${image.mimetype};base64,${image.data.toString('base64')}` } }))];
 
 /** Some reasoning models put their thinking in the answer between <think> tags. */
 const stripThinking = (text: string) => text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
@@ -93,7 +103,7 @@ export async function investigateLlm(
       { role: 'user', content: turn.question },
       { role: 'assistant', content: turn.answer },
     ]),
-    { role: 'user', content: `Pengirim: ${member.name} (peran: ${member.role})\nPesan: ${message}` },
+    { role: 'user', content: userContent(`Pengirim: ${member.name} (peran: ${member.role})\nPesan: ${message}`, settings.images ?? []) },
   ];
 
   const ask = async (): Promise<Response> => {

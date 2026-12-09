@@ -1,5 +1,9 @@
 import type { Config } from './config.ts';
-import { bareId, readWahaMessage, type IncomingMessage, type WahaMessage } from './whatsapp.ts';
+import { bareId, isImage, readWahaMessage, type DownloadedImage, type IncomingMessage, type WahaMessage } from './whatsapp.ts';
+
+/** A picture over this is not read: it would only slow the small model down. */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = /^image\/(jpeg|png|webp)$/;
 
 export interface ChatOverview {
   id: string | { _serialized?: string };
@@ -29,9 +33,11 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
     const known = phones.get(jid);
     if (known) return known;
     const found = await call<{ pn?: string }>(`/api/${session}/lids/${encodeURIComponent(jid)}`).catch(() => null);
-    if (!found?.pn) return '';
-    phones.set(jid, bareId(found.pn));
-    return bareId(found.pn);
+    // The lid lookup fails on some WEBJS versions; the contact lookup still gives the number as an id.
+    const pn = found?.pn ?? (await call<{ id?: string }>(`/api/contacts?contactId=${encodeURIComponent(jid)}&session=${session}`).catch(() => null))?.id;
+    if (!pn || pn.endsWith('@lid')) return '';
+    phones.set(jid, bareId(pn));
+    return bareId(pn);
   }
 
   /**
@@ -81,6 +87,26 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
       }
       await call('/api/sendText', message);
     },
+    /**
+     * The picture of a message, or null when it is not a usable one (wrong type, over the size limit, not downloadable).
+     * `messageId` is the full id WAHA gives for the message itself; the short id of a quoted message is refused by WAHA.
+     */
+    async image(chat: string, messageId: string): Promise<DownloadedImage | null> {
+      const info = await call<{ media?: { url?: string; mimetype?: string } }>(
+        `/api/${session}/chats/${encodeURIComponent(chat)}/messages/${encodeURIComponent(messageId)}?downloadMedia=true`,
+      );
+      const { url, mimetype } = info.media ?? {};
+      if (!url || !mimetype || !IMAGE_TYPES.test(mimetype)) return null;
+      // WAHA writes its own internal address (127.0.0.1:3000) into the url, so only the path is used, on the configured address.
+      const file = new URL(url, config.url);
+      const response = await fetchFn(config.url + file.pathname + file.search, {
+        headers: { 'X-Api-Key': config.apiKey },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!response.ok) return null;
+      const data = Buffer.from(await response.arrayBuffer());
+      return data.length <= MAX_IMAGE_BYTES ? { mimetype, data } : null;
+    },
     /** The "typing..." indicator. Only decoration, so a failure is ignored. */
     async typing(chat: string, on: boolean): Promise<void> {
       await call(`/api/${on ? 'start' : 'stop'}Typing`, { session: config.session, chatId: chat }).catch(() => {});
@@ -96,7 +122,7 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
  * missed; switch to WAHA webhooks once this runs on a server with a public address.
  */
 export function chatPoller(
-  client: Pick<ReturnType<typeof wahaClient>, 'lastMessages' | 'toPhone'>,
+  client: Pick<ReturnType<typeof wahaClient>, 'lastMessages' | 'toPhone'> & Partial<Pick<ReturnType<typeof wahaClient>, 'image'>>,
   allowed: Map<string, string>,
   onMessage: (message: IncomingMessage) => void,
   startedAt = Date.now(),
@@ -109,8 +135,11 @@ export function chatPoller(
       const id = typeof chat.id === 'string' ? chat.id : chat.id._serialized ?? '';
       const answerTo = allowed.get(id);
       const raw = chat.lastMessage;
-      if (!answerTo || !raw || raw.fromMe || !raw.id || !raw.body || raw.timestamp < since || seen.has(raw.id)) continue;
+      // A picture without a caption has an empty body, but is still a message.
+      if (!answerTo || !raw || raw.fromMe || !raw.id || (!raw.body && !isImage(raw)) || raw.timestamp < since || seen.has(raw.id)) continue;
       const message = await readWahaMessage(raw, answerTo, client.toPhone);
+      const download = client.image;
+      if (download && isImage(raw)) message.image = () => download(id, raw.id);
       seen.add(raw.id);
       // A Set keeps insertion order, so this drops the oldest id.
       if (seen.size > 1000) seen.delete(seen.values().next().value!);

@@ -165,6 +165,21 @@ test('the top merchants list is sent as the answer as it is, without another rou
   }
 });
 
+test('pictures go to the model with the question as data URIs, and a question without them stays plain text', async () => {
+  const withPicture = fakeLlm({ message: { content: 'Itu dashboard.' } });
+  await investigateLlm({ ...(await appFolder()), images: [{ mimetype: 'image/png', data: Buffer.from('abc') }] }, member, 'ini apa?', withPicture.fetchFn);
+
+  const last = withPicture.requests[0].body.messages.at(-1);
+  assert.equal(last.role, 'user');
+  assert.equal(last.content[0].type, 'text');
+  assert.match(last.content[0].text, /ini apa\?/);
+  assert.deepEqual(last.content[1], { type: 'image_url', image_url: { url: 'data:image/png;base64,YWJj' } });
+
+  const plain = fakeLlm({ message: { content: 'Halo.' } });
+  await investigateLlm(await appFolder(), member, 'halo', plain.fetchFn);
+  assert.equal(typeof plain.requests[0].body.messages.at(-1).content, 'string');
+});
+
 test('an answer that stops at a colon is sent back once to be finished', async () => {
   const { requests, fetchFn } = fakeLlm(
     { message: { content: 'Berikut ringkasan kondisi live PayGrid hari ini (06-Des-2026 WIB):' } },

@@ -51,6 +51,46 @@ test('only new messages from other people in allowed chats are passed on, once, 
   ]);
 });
 
+test('a picture without a caption is passed on with a way to download it, an empty message that is not a picture is not', async () => {
+  const at = 2_000;
+  const allowed = new Map([['120@g.us', '120@g.us'], ['130@g.us', '130@g.us']]);
+  const overview = chats(
+    ['120@g.us', { id: 'i1', timestamp: at, participant: '62822@c.us', body: '', hasMedia: true, _data: { type: 'image', mimetype: 'image/jpeg' } }],
+    ['130@g.us', { id: 'e1', timestamp: at, participant: '62822@c.us', body: '', hasMedia: false, _data: { type: 'ciphertext' } }],
+  );
+
+  const seen = await receive(allowed, [overview]);
+
+  assert.deepEqual(seen.map((m) => [m.id, m.text, typeof m.image]), [['i1', '', 'function']]);
+});
+
+test('a picture is downloaded from the configured WAHA address, not from the internal one in its url', async () => {
+  const calls: Array<{ url: string; key?: string }> = [];
+  const fetchFn = (async (url: string, init: { headers: Record<string, string> }) => {
+    calls.push({ url, key: init.headers['X-Api-Key'] });
+    return url.includes('/messages/')
+      ? new Response(JSON.stringify({ media: { url: 'http://127.0.0.1:3000/api/files/co-paygrid/x.jpeg', mimetype: 'image/jpeg' } }))
+      : new Response(Buffer.from([1, 2, 3]));
+  }) as unknown as typeof fetch;
+
+  const image = await wahaClient(config, fetchFn).image('120@g.us', 'false_120@g.us_ABC_62822@c.us');
+
+  assert.deepEqual(image, { mimetype: 'image/jpeg', data: Buffer.from([1, 2, 3]) });
+  assert.equal(calls[0].url, 'https://waha.test/api/co-paygrid/chats/120%40g.us/messages/false_120%40g.us_ABC_62822%40c.us?downloadMedia=true');
+  assert.deepEqual(calls[1], { url: 'https://waha.test/api/files/co-paygrid/x.jpeg', key: 'secret-key' });
+});
+
+test('a file that is not a picture, is too big, or cannot be downloaded is not used', async () => {
+  const answer = (mimetype: string, file: () => Response) => (async (url: string) =>
+    url.includes('/messages/') ? new Response(JSON.stringify({ media: { url: '/api/files/x', mimetype } })) : file()) as unknown as typeof fetch;
+  const download = (fetchFn: typeof fetch) => wahaClient(config, fetchFn).image('120@g.us', 'id');
+
+  assert.equal(await download(answer('application/pdf', () => new Response('pdf'))), null);
+  assert.equal(await download(answer('image/jpeg', () => new Response(Buffer.alloc(5 * 1024 * 1024 + 1)))), null);
+  assert.equal(await download(answer('image/jpeg', () => new Response('', { status: 404 }))), null);
+  assert.equal(await wahaClient(config, (async () => new Response(JSON.stringify({ media: null }))) as unknown as typeof fetch).image('120@g.us', 'id'), null);
+});
+
 test('a lid sender and lid mentions are resolved to phone numbers', async () => {
   const allowed = new Map([['120@g.us', '120@g.us']]);
   const seen = await receive(allowed, [
@@ -65,6 +105,14 @@ test('a lid sender and lid mentions are resolved to phone numbers', async () => 
   assert.deepEqual(seen[0].mentions, ['555', '62800']);
   // An unresolved lid has no phone number, so it matches no member.
   assert.equal(seen[1].sender, '');
+});
+
+test('when the lid lookup fails, the phone number comes from the contact lookup', async () => {
+  const { client } = fakeWaha({ '/api/contacts?contactId=999%40lid': { id: '62811@c.us', pushname: 'Michael' } });
+  assert.equal(await client.toPhone('999@lid'), '62811');
+  // A contact that is still a lid has no number.
+  const unresolved = fakeWaha({ '/api/contacts': { id: '555@lid' } });
+  assert.equal(await unresolved.client.toPhone('555@lid'), '');
 });
 
 test('the author and text of a replied-to message are read, in either WAHA shape', async () => {
