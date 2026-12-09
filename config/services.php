@@ -45,8 +45,8 @@ return [
     ],
 
     // Co PayGrid (the WhatsApp ops bot) posts the balance reports it reads in the group with this token.
-    'co_paygrid' => [
-        'token' => env('CO_PAYGRID_TOKEN'),
+    'saldo_reports' => [
+        'token' => env('SALDO_REPORT_TOKEN'),
     ],
 
     'telegram_bot' => [

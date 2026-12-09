@@ -33,7 +33,7 @@ class BalanceReportTest extends TestCase
 
     public function test_a_report_needs_the_token_and_is_stored_once_even_when_sent_twice(): void
     {
-        config(['services.co_paygrid.token' => 'co-secret']);
+        config(['services.saldo_reports.token' => 'co-secret']);
 
         $this->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
         $this->withHeader('Authorization', 'Bearer wrong')->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
@@ -47,7 +47,7 @@ class BalanceReportTest extends TestCase
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void
     {
-        config(['services.co_paygrid.token' => '']);
+        config(['services.saldo_reports.token' => '']);
 
         $this->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
     }

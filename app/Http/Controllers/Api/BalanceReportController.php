@@ -12,7 +12,7 @@ class BalanceReportController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        $token = (string) config('services.co_paygrid.token');
+        $token = (string) config('services.saldo_reports.token');
         abort_unless($token !== '' && hash_equals($token, (string) $request->bearerToken()), 401);
 
         $data = $request->validate([
