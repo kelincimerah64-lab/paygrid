@@ -24,7 +24,7 @@ class BalanceReportController extends Controller
 
         return view('paygrid.cs-pusat-saldo', [
             'roleLabel' => 'CS Pusat',
-            'menus' => app(MenuBuilder::class)->centerSupport(),
+            'menus' => app(MenuBuilder::class)->centerSupport($request->user()),
             'active' => 'balance-report',
             'date' => $date->toDateString(),
             'accounts' => $lines->pluck('account')->unique()->values(),
