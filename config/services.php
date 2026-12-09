@@ -44,6 +44,11 @@ return [
         'token' => env('OPS_ASSISTANT_TOKEN'),
     ],
 
+    // Co PayGrid (the WhatsApp ops bot) posts the balance reports it reads in the group with this token.
+    'co_paygrid' => [
+        'token' => env('CO_PAYGRID_TOKEN'),
+    ],
+
     'telegram_bot' => [
         'callback_token' => env('TELEGRAM_BOT_CALLBACK_TOKEN'),
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\BalanceReportController;
 use App\Http\Controllers\Api\JiraSyncController;
 use App\Http\Controllers\Api\N8nTicketApprovalController;
 use App\Http\Controllers\Api\OpsAssistantController;
@@ -19,6 +20,8 @@ Route::post('/telegram/group-events', [TelegramBotController::class, 'groupEvent
 Route::post('/telegram/activation-requests', [TelegramBotController::class, 'activationRequest']);
 Route::post('/telegram/activate', [TelegramBotController::class, 'activate']);
 Route::post('/telegram/absen', [TelegramBotController::class, 'absen']);
+
+Route::post('/saldo-reports', [BalanceReportController::class, 'store']);
 
 Route::post('/bottele/webhook', BotTeleWebhookController::class)->name('bottele.webhook');
 Route::post('/bottele/webhooks/waha-incoming', BotTeleWahaWebhookController::class)->name('bottele.waha-webhook');

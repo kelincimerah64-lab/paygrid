@@ -3,6 +3,7 @@
 namespace App\Services\BotTele;
 
 use App\Models\BotSession;
+use App\Models\BotTelegramContact;
 use App\Models\BotTicket;
 
 /**
@@ -39,6 +40,15 @@ class TicketFlow extends Flow
         $ticket->refresh();
 
         if (! $taken) {
+            // The first click took it, but its card edits never reached Telegram (a timeout), so the card still says
+            // Take Ticket. Bring the clicked card and the merchant card up to ASSIGNED; the PIC then sees Start.
+            if ($ticket->status === 'ASSIGNED') {
+                $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId));
+                $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantAssigned($ticket));
+                if ($this->isAssignedTo($ticket, $u)) {
+                    return;
+                }
+            }
             $this->telegram->sendMessage($u['chat_id'], $this->cards->alreadyTaken($ticket), html: false);
 
             return;
@@ -103,6 +113,13 @@ class TicketFlow extends Flow
     public function startInvestigation(array $u, string $ticketId): ?string
     {
         $ticket = BotTicket::findByTicketId($ticketId);
+        // The first click already started it, but its card edit never reached Telegram (a timeout), so the card still
+        // shows Start Investigation. Give the PIC the Update/Resolve/Failed buttons back instead of a dead-end popup.
+        if ($ticket && $ticket->status === 'ON_PROGRESS' && $this->isAssignedTo($ticket, $u)) {
+            $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->merchantProgress($ticket), TicketCards::actionKeyboard($ticketId));
+
+            return null;
+        }
         if ($refusal = $this->refusal($ticket, $u, 'ASSIGNED')) {
             return $refusal;
         }
@@ -111,8 +128,13 @@ class TicketFlow extends Flow
         // n8n rewrites assigned_at here too, so investigation_lag ends up ~0 — kept for parity (see docs).
         $ticket->update(['status' => 'ON_PROGRESS', 'assigned_at' => $now, 'started_at' => $now, 'updated_at' => $now]);
 
-        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techProgressClicked($ticket), TicketCards::actionKeyboard($ticketId));
-        $this->telegram->editMessageText($this->techChatId(), $ticket->cs_group_message_id, $this->cards->techProgressGroup($ticket), []);
+        // n8n edited the clicked card twice and blanked the group card's buttons before putting them back. When the
+        // click came from the group card itself, those were three quick edits of one message: Telegram answered the
+        // last one with 429 and the card was left without buttons. Each card is now edited once, to its final state.
+        $clickedGroupCard = (string) $u['chat_id'] === (string) $this->techChatId() && (string) $u['message_id'] === (string) $ticket->cs_group_message_id;
+        if (! $clickedGroupCard) {
+            $this->telegram->editMessageText($this->techChatId(), $ticket->cs_group_message_id, $this->cards->techProgressGroup($ticket), []);
+        }
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantProgress($ticket));
         $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->merchantProgress($ticket), TicketCards::actionKeyboard($ticketId));
 
@@ -164,6 +186,13 @@ class TicketFlow extends Flow
 
         $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techResolved($ticket), []);
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantResolved($ticket));
+
+        // The bot never handles the password: this tells the person who sends it by hand that it is time.
+        if ($ticket->category === SupportFlow::RESET_PASSWORD) {
+            foreach (BotTelegramContact::notifyChatIds('bottele.password_sender_chat_ids') as $passwordSender) {
+                $this->telegram->sendMessage($passwordSender, $this->cards->passwordReadyToSend($ticket));
+            }
+        }
 
         return null;
     }
@@ -301,9 +330,8 @@ class TicketFlow extends Flow
             'updated_at' => $now,
         ]);
 
-        // Only this short notice stays in Telegram, so the merchant learns why the ticket is gone.
+        // The note stays in approval_note; nothing about the rejected ticket stays in Telegram.
         $this->deleteCards($ticket);
-        $this->telegram->sendMessage($ticket->source_chat_id, $this->cards->rejectedNotice($ticket));
         $session->delete();
         $this->deletePromptAndReply($u, $session);
     }

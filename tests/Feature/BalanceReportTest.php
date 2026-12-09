@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BalanceReportLine;
+use App\Models\User;
+use App\Services\BotTele\CsShiftFlow;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\UsesBotTeleDatabase;
+use Tests\TestCase;
+
+class BalanceReportTest extends TestCase
+{
+    use RefreshDatabase;
+    use UsesBotTeleDatabase;
+
+    private function report(array $overrides = []): array
+    {
+        return $overrides + [
+            'message_id' => 'false_120@g.us_ABC_1@lid',
+            'reported_at' => '2026-12-09T14:14:00+07:00',
+            'reporter_name' => 'Michael Learns',
+            'reporter_phone' => '14846387918',
+            'lines' => [['account' => 'Nobu E-wallet', 'amount' => 4665659], ['account' => 'Durpay', 'amount' => 70608]],
+        ];
+    }
+
+    private function csPusat(): User
+    {
+        return User::factory()->create(['role' => 'cs_pusat', 'is_active' => true]);
+    }
+
+    public function test_a_report_needs_the_token_and_is_stored_once_even_when_sent_twice(): void
+    {
+        config(['services.co_paygrid.token' => 'co-secret']);
+
+        $this->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
+        $this->withHeader('Authorization', 'Bearer wrong')->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
+
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $this->report())->assertOk();
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $this->report(['lines' => [['account' => 'Durpay', 'amount' => 99]]]))->assertOk();
+
+        $this->assertSame(2, BalanceReportLine::query()->count());
+        $this->assertSame(99, BalanceReportLine::query()->where('account', 'Durpay')->value('amount'));
+    }
+
+    public function test_a_blank_token_in_the_config_lets_nobody_in(): void
+    {
+        config(['services.co_paygrid.token' => '']);
+
+        $this->postJson('/api/saldo-reports', $this->report())->assertUnauthorized();
+    }
+
+    public function test_the_page_shows_a_table_of_the_chosen_day_with_report_time_and_reporter(): void
+    {
+        BalanceReportLine::query()->create(['message_id' => 'a', 'account' => 'Nobu E-wallet', 'amount' => 4665659, 'reported_at' => '2026-12-09 14:14:00', 'reporter_name' => 'Michael Learns', 'reporter_phone' => '14846387918']);
+        BalanceReportLine::query()->create(['message_id' => 'b', 'account' => 'Durpay', 'amount' => 70608, 'reported_at' => '2026-12-08 09:00:00']);
+        $this->actingAs($this->csPusat());
+        $zone = config('app.timezone');
+        $at = CarbonImmutable::parse('2026-12-09 14:14:00', 'Asia/Jakarta')->timezone($zone)->format('Y-m-d H:i:s');
+        BalanceReportLine::query()->where('message_id', 'a')->update(['reported_at' => $at]);
+
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))
+            ->assertOk()
+            ->assertSee('14:14')
+            ->assertSee('Michael Learns')
+            ->assertSee('4.665.659')
+            ->assertDontSee('Durpay');
+        $this->get(route('center-support.tickets'))->assertSee(route('center-support.balance-report'));
+    }
+
+    public function test_other_roles_cannot_open_it(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'cs', 'is_active' => true]));
+
+        $this->get(route('center-support.balance-report'))->assertForbidden();
+    }
+
+    public function test_the_shift_times_are_saved_from_the_website_and_used_by_the_bot(): void
+    {
+        $this->actingAs($this->csPusat());
+        $this->assertSame(['08:00', '15:00', '23:00'], CsShiftFlow::starts());
+
+        $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['07:00', '14:30', '22:00']])->assertSessionHas('status');
+        $this->assertSame(['07:00', '14:30', '22:00'], CsShiftFlow::starts());
+        $this->get(route('center-support.bot-directory'))->assertSee('value="14:30"', false);
+
+        $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['07:00', '07:00', '22:00']])->assertSessionHasErrors();
+        $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['7am', '14:30', '22:00']])->assertSessionHasErrors();
+        $this->assertSame(['07:00', '14:30', '22:00'], CsShiftFlow::starts());
+    }
+}

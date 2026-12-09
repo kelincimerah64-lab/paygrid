@@ -32,6 +32,24 @@ return [
     // Private chat (a user id) that bottele:health-check reports problems to every hour; empty = off.
     'health_report_chat_id' => env('BOTTELE_HEALTH_REPORT_CHAT_ID'),
 
+    // Comma-separated groups where a chat containing an IP or a PIC's email becomes a request; empty = off.
+    'request_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_REQUEST_CHAT_IDS'))))),
+
+    // Comma-separated user ids told when a Reset Password ticket is resolved, to send the password by hand; empty = off.
+    // Each person must have sent /start to the bot, or Telegram refuses the private message.
+    'password_sender_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_PASSWORD_SENDER_CHAT_IDS'))))),
+
+    // Comma-separated Telegram user ids of the CS team, who earn reaction points; empty = no one does.
+    'cs_user_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_CS_USER_IDS'))))),
+
+    // Start time (WIB) of CS shift 1, 2 and 3; each shift ends where the next one starts.
+    'cs_shift_starts' => array_map('trim', explode(',', (string) env('BOTTELE_CS_SHIFT_STARTS', '08:00,15:00,23:00'))),
+    // A CS who checks in this many minutes early counts for the shift about to start.
+    'cs_shift_early_minutes' => (int) env('BOTTELE_CS_SHIFT_EARLY_MINUTES', 60),
+
+    // Comma-separated user ids that get the weekly CS points recap; empty = off.
+    'cs_points_report_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_CS_POINTS_REPORT_CHAT_IDS'))))),
+
     // WhatsApp (WAHA) approval poll for IP Whitelist tickets created on the PayGrid web.
     // Defaults reuse the WAHA server PayGrid already talks to for WA tickets.
     'waha' => [

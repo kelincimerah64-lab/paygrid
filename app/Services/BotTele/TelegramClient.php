@@ -24,11 +24,17 @@ class TelegramClient
         }
 
         try {
-            $response = Http::timeout($timeout)
-                ->post('https://api.telegram.org/bot'.$token.'/'.$method, $payload)
-                ->throw();
+            $response = Http::timeout($timeout)->post('https://api.telegram.org/bot'.$token.'/'.$method, $payload);
 
-            return $response->json('result');
+            // Too many requests: Telegram says how long to wait. One short retry keeps a burst of edits (a button
+            // click edits several cards) from silently dropping the last one; longer waits are not worth blocking on.
+            $retryAfter = (int) $response->json('parameters.retry_after', 0);
+            if ($response->status() === 429 && $retryAfter > 0 && $retryAfter <= 5) {
+                sleep($retryAfter);
+                $response = Http::timeout($timeout)->post('https://api.telegram.org/bot'.$token.'/'.$method, $payload);
+            }
+
+            return $response->throw()->json('result');
         } catch (\Throwable $exception) {
             // Telegram request URLs contain the bot token, so never log the message as-is.
             Log::warning('bottele.telegram_call_failed', [
@@ -107,7 +113,7 @@ class TelegramClient
         $result = $this->call('getUpdates', [
             'offset' => $offset,
             'timeout' => $waitSeconds,
-            'allowed_updates' => ['message', 'callback_query'],
+            'allowed_updates' => ['message', 'callback_query', 'message_reaction'],
         ], $waitSeconds + 10);
 
         return is_array($result) ? $result : null;

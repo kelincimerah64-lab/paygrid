@@ -72,6 +72,19 @@ class TicketCards
         return [[['text' => 'Approve', 'callback_data' => 'ipapprove_'.$ticketId], ['text' => 'Reject', 'callback_data' => 'ipreject_'.$ticketId]]];
     }
 
+    public static function ipRequestKeyboard(string $ticketId): array
+    {
+        return [[['text' => 'Ya, ajukan', 'callback_data' => 'ipconfirm_'.$ticketId], ['text' => 'Batal', 'callback_data' => 'ipcancel_'.$ticketId]]];
+    }
+
+    public static function emailRequestKeyboard(string $ticketId): array
+    {
+        return [
+            [['text' => 'Create User', 'callback_data' => 'emailcreate_'.$ticketId], ['text' => 'Reset Password', 'callback_data' => 'emailreset_'.$ticketId]],
+            [['text' => 'Batal', 'callback_data' => 'ipcancel_'.$ticketId]],
+        ];
+    }
+
     public static function createUserError(string $missing): string
     {
         return 'Format Create User tidak valid: '.$missing."\n\nKirim 4 baris tanpa judul. Pisahkan email dan role dengan koma.\n\nContoh:\nKingspay H+1\nKingspay\nadmin@kingspay.com, finance@kingspay.com\nMaster, Finance";
@@ -83,6 +96,18 @@ class TicketCards
         $tail = $t->status === 'WAITING_APPROVAL' ? ['Approval : Waiting for Approval'] : [];
 
         return $this->card($t, $t->status === 'WAITING_APPROVAL' ? self::WAITING : self::OPEN, group: false, reporter: 'link', tail: $tail);
+    }
+
+    /** Not in n8n: asks the sender of a detected IP to confirm it is a whitelist request. */
+    public function ipRequestConfirmation(BotTicket $t): string
+    {
+        return $this->card($t, self::WAITING, group: false, reporter: 'link', tail: ['Konfirmasi : Apakah ini request WL IP?']);
+    }
+
+    /** Not in n8n: asks a registered PIC what to do with an email they sent. */
+    public function emailRequestConfirmation(BotTicket $t): string
+    {
+        return $this->card($t, self::WAITING, group: false, reporter: 'link', tail: ['Konfirmasi : Mau create user atau reset password dengan email ini?']);
     }
 
     /** "TG - Push Tech Ticket" */
@@ -100,7 +125,13 @@ class TicketCards
     /** "TG - Push IP Approval" */
     public function ipApprovalRequest(BotTicket $t): string
     {
-        return $this->card($t, self::WAITING, group: true, reporter: 'link', tail: ['Approval : Waiting for Approval']);
+        $check = match ($t->category) {
+            SupportFlow::RESET_PASSWORD => ['Cek : Pastikan email terdaftar di merchant ini sebelum Approve.'],
+            SupportFlow::CREATE_USER => ['Cek : Pastikan merchant, email, dan role sudah benar sebelum Approve.'],
+            default => [],
+        };
+
+        return $this->card($t, self::WAITING, group: true, reporter: 'link', tail: ['Approval : Waiting for Approval', ...$check]);
     }
 
     /** "Ticket Was Take" */
@@ -119,12 +150,6 @@ class TicketCards
     public function merchantAssigned(BotTicket $t): string
     {
         return $this->card($t, self::ASSIGNED, group: false, reporter: 'link', tail: ['PIC : '.self::e($t->assigned_name), 'Last Update : Ticket telah diambil oleh Technical Support.']);
-    }
-
-    /** "TG - Edit Tech Ticket ON_PROGRESS" (the clicked card, first edit) */
-    public function techProgressClicked(BotTicket $t): string
-    {
-        return $this->card($t, self::PROGRESS, group: true, reporter: 'link', approval: true, tail: ['PIC : '.self::link($t->assigned_user_id, $t->assigned_name, 'PIC'), 'Last Update : Investigation started.']);
     }
 
     /** "TG - Edit Tech Ticket ON_PROGRESS1" (the tech group card) */
@@ -173,6 +198,12 @@ class TicketCards
     public function merchantResolved(BotTicket $t): string
     {
         return $this->card($t, self::RESOLVED, group: false, reporter: 'link', tail: ['PIC : '.self::e($t->assigned_name)]);
+    }
+
+    /** Not in n8n: private push when a Reset Password ticket is resolved. */
+    public function passwordReadyToSend(BotTicket $t): string
+    {
+        return $this->card($t, self::RESOLVED, group: true, reporter: 'link', tail: ['PIC Tech : '.self::e($t->assigned_name), 'Tindakan : Reset selesai. Kirim password baru secara manual ke PIC merchant.']);
     }
 
     /** "TG - Notify Merchant SOLVE1" */
@@ -239,12 +270,6 @@ class TicketCards
     public function rejectionPrompt(BotTicket $t): string
     {
         return '<b>'.$t->ticket_id."</b>\nPlease type the rejection reason.";
-    }
-
-    /** Not in n8n: sent to the merchant after the rejected ticket's cards are deleted. */
-    public function rejectedNotice(BotTicket $t): string
-    {
-        return '<b>'.self::e($t->ticket_id)."</b>\nTiket ditolak.\nAlasan : ".self::e($t->approval_note);
     }
 
     /** "TG - Send Check Ticket Card" */

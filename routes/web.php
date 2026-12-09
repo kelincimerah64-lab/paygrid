@@ -224,6 +224,11 @@ Route::middleware(['auth', 'role:cs_pusat'])->group(function () {
 Route::get('/cs-pusat/broadcast-telegram', [TelegramBroadcastController::class, 'index'])->name('center-support.broadcast');
 Route::post('/cs-pusat/broadcast-telegram', [TelegramBroadcastController::class, 'send'])->middleware('throttle:dashboard-writes')->name('center-support.broadcast.send');
 Route::delete('/cs-pusat/broadcast-telegram/{broadcastMessage}', [TelegramBroadcastController::class, 'destroy'])->middleware('throttle:dashboard-writes')->name('center-support.broadcast.destroy');
+Route::get('/cs-pusat/bot-telegram', [\App\Http\Controllers\BotDirectoryController::class, 'index'])->name('center-support.bot-directory');
+Route::post('/cs-pusat/bot-telegram', [\App\Http\Controllers\BotDirectoryController::class, 'store'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.store');
+Route::post('/cs-pusat/bot-telegram/shift', [\App\Http\Controllers\BotDirectoryController::class, 'updateShifts'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.shifts');
+Route::get('/cs-pusat/laporan-saldo', [\App\Http\Controllers\BalanceReportController::class, 'index'])->name('center-support.balance-report');
+Route::delete('/cs-pusat/bot-telegram/{contact}', [\App\Http\Controllers\BotDirectoryController::class, 'destroy'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.destroy');
 });
 
 Route::middleware(['auth', 'role:ma,superadmin'])->group(function () {

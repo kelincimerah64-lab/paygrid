@@ -25,6 +25,8 @@ class UpdateNormalizer
             $out['event_type'] = 'message';
             $out = array_merge($out, $this->chat($message['chat'] ?? []), $this->from($message['from'] ?? []));
             $out['message_id'] = $message['message_id'] ?? '';
+            // An anonymous admin's custom title: the only hint Telegram gives about who they are.
+            $out['author_signature'] = (string) ($message['author_signature'] ?? '');
 
             if (! empty($message['text'])) {
                 $out['text'] = (string) $message['text'];

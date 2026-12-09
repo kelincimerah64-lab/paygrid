@@ -25,9 +25,13 @@ class UpdateRouter
         ['ticket_create_user', 'equals', 'ticket_create_user'],
         ['ticket_reset_key', 'equals', 'ticket_reset_key'],
         ['reject', 'prefix', 'reject_'],
+        ['ipconfirm', 'prefix', 'ipconfirm_'],
+        ['ipcancel', 'prefix', 'ipcancel_'],
+        ['emailcreate', 'prefix', 'emailcreate_'],
+        ['emailreset', 'prefix', 'emailreset_'],
     ];
 
-    /** @return 'support'|'checkticket'|'absen'|'default'|null */
+    /** @return 'support'|'checkticket'|'botcs'|'absen'|'default'|null */
     public function messageRoute(array $update, mixed $adminChatId): ?string
     {
         $text = (string) $update['text'];
@@ -38,6 +42,9 @@ class UpdateRouter
         }
         if (preg_match('/^\/checkticket(?:@\w+)?$/iD', $text) && $inAdminChat) {
             return 'checkticket';
+        }
+        if (preg_match('/^\/botcs[1-3](?:@\w+)?$/iD', $text) && $update['chat_type'] !== 'private') {
+            return 'botcs';
         }
         if (strtolower(preg_replace('/^\/+/', '', trim($text))) === 'absen' && $update['chat_type'] === 'private') {
             return 'absen';

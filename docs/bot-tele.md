@@ -133,7 +133,7 @@ n8n keeps running unchanged until the switch.
    curl -s "https://api.telegram.org/bot<TOKEN>/setWebhook" \
      -d url=https://ma-paygrid.hilogate.com/api/bottele/webhook \
      -d secret_token=<BOTTELE_TELEGRAM_WEBHOOK_SECRET> \
-     -d 'allowed_updates=["message","callback_query"]'
+     -d 'allowed_updates=["message","callback_query","message_reaction"]'
    curl -s "https://api.telegram.org/bot<TOKEN>/getWebhookInfo"
    ```
 6. Test the bot: `/support` in a merchant group, `absen` in a private chat, and `/checkticket` in the admin group.
@@ -209,6 +209,16 @@ Decisions and deviations in these jobs:
 - **Fixed: the master card after auto-assign.** n8n deleted every reminder card first, including the one `cs_group_message_id` points at, so its "Edit Master" call always failed and the tech group lost the card. Now the master card is edited and kept, and only the other reminder cards are deleted.
 - `BOTTELE_AUTOMATION_SINCE` (optional, Jakarta time) makes the ticket jobs (reminders, auto-assign, escalation, PIC expiry) skip older tickets. Leave it empty in production so open historical tickets keep being handled, as n8n did. Set it locally so the 49 imported OPEN tickets do not flood the test group.
 - `absen.json` is not ported separately. Its check-in logic is the same as the main workflow's `absen` route. Its reply text ("✅ ABSEN BERHASIL…") differs from the main workflow's card, and this port uses the main workflow's card. Both workflows have a Telegram Trigger, and a bot can have only one webhook, so only one of them can really receive traffic. Check in n8n which one is live.
+
+## CS shifts: /botcs1, /botcs2, /botcs3
+
+Not in n8n. Code: `CsShiftFlow`.
+
+- CS are the "cs" entries on the "Daftar Bot Telegram" page (plus `BOTTELE_CS_USER_IDS`).
+- A CS sends `/absen` (or `absen` in a private chat). The shift follows the clock; their check-in never makes them a technician.
+- `/botcs1`, `/botcs2` or `/botcs3` in a group tags the CS who checked in for that shift, five per message. A shift that is over tags nobody.
+- Shift start times: `BOTTELE_CS_SHIFT_STARTS` (default `08:00,15:00,23:00`). Early check-in allowance: `BOTTELE_CS_SHIFT_EARLY_MINUTES` (default 60).
+- The bot and the CS must both be members of the group, or the tag does not notify.
 
 ## IP Whitelist approval: two channels
 

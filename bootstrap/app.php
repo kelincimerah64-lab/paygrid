@@ -77,6 +77,10 @@ return Application::configure(basePath: dirname(__DIR__))
             ->hourly()
             ->withoutOverlapping(10)
             ->runInBackground();
+
+        $schedule->command('bottele:cs-points-recap')
+            ->weeklyOn(1, '09:00')
+            ->timezone('Asia/Jakarta');
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Restricted to Cloudflare's published edge ranges (cloudflare.com/ips) -

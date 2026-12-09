@@ -3,6 +3,7 @@
 namespace App\Services\BotTele;
 
 use App\Models\BotSession;
+use App\Models\BotTelegramContact;
 use App\Models\BotTicket;
 
 /**
@@ -33,8 +34,14 @@ class SupportFlow extends Flow
 
     public const RESET_MERCHANT_KEY = 'Reset Merchant Key';
 
+    public const RESET_PASSWORD = 'Reset Password';
+
+    public const CREATE_USER = 'Create User';
+
     /** Categories that wait for Approve/Reject in the approval group before reaching the tech queue. */
-    public const APPROVAL_CATEGORIES = [self::IP_WHITELIST, self::RESET_MERCHANT_KEY];
+    public const APPROVAL_CATEGORIES = [self::IP_WHITELIST, self::RESET_MERCHANT_KEY, self::RESET_PASSWORD, self::CREATE_USER];
+
+    public const LOCKED = 'Hanya user terdaftar yang bisa membuat tiket di grup ini. Hubungi admin untuk didaftarkan.';
 
     public static function needsApproval(?string $category): bool
     {
@@ -49,6 +56,14 @@ class SupportFlow extends Flow
     /** "TG - Send Support Menu" + "GS - Create Support Cleanup Session" */
     public function showMenu(array $u): void
     {
+        // In a registered merchant group only people on the lists may open a ticket; other groups stay open to everyone.
+        if (in_array((string) $u['chat_id'], BotTelegramContact::requestChatIds(), true)
+            && ! BotTelegramContact::isRegistered($u['user_id'], $u['username'])) {
+            $this->telegram->sendMessage($u['chat_id'], self::LOCKED, html: false);
+
+            return;
+        }
+
         $menuId = $this->telegram->sendMessage($u['chat_id'], TicketCards::SUPPORT_MENU, TicketCards::menuKeyboard(), html: false);
 
         BotSession::upsertFor($u['user_id'], $u['chat_id'], [

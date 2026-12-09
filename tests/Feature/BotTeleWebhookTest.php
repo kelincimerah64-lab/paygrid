@@ -159,7 +159,7 @@ class BotTeleWebhookTest extends TestCase
         $this->message('Butuh bantuan <segera> & cepat');
 
         $ticket = BotTicket::query()->sole();
-        $this->assertMatchesRegularExpression('/^HGT-20261023-\d{18}$/', $ticket->ticket_id);
+        $this->assertMatchesRegularExpression('/^HGT-261023-\d{4}$/', $ticket->ticket_id);
         $this->assertSame($category, $ticket->category);
         $this->assertSame($status, $ticket->status);
         $this->assertSame('Butuh bantuan <segera> & cepat', $ticket->description);
@@ -207,7 +207,7 @@ class BotTeleWebhookTest extends TestCase
 
         $ticket = BotTicket::query()->sole();
         $this->assertSame('Create User', $ticket->category);
-        $this->assertSame('OPEN', $ticket->status);
+        $this->assertSame('WAITING_APPROVAL', $ticket->status);
         $this->assertSame("Nama Merchant : Kingspay H+1\nNama Grup Merchant : Kingspay\nUser Email : admin@kingspay.com, finance@kingspay.com\nRole : Master, Finance", $ticket->description);
     }
 
@@ -260,9 +260,15 @@ class BotTeleWebhookTest extends TestCase
         $this->assertSame('Tiket ini di-assign ke Tech User. Hanya PIC tiket ini yang bisa melanjutkan.', $answer['text']);
 
         $this->at('2026-10-23 09:10:00');
+        $editsBefore = $this->sent('editMessageText')->count();
         $this->click('progress_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
         $ticket->refresh();
         $this->assertSame('ON_PROGRESS', $ticket->status);
+        // Clicked on the group card itself: one edit, straight to the Update/Resolve/Failed buttons
+        // (three quick edits of the same card used to hit Telegram's 429 and leave it without buttons).
+        $cardEdits = $this->sent('editMessageText')->slice($editsBefore)->where('message_id', $techCard)->values();
+        $this->assertCount(1, $cardEdits);
+        $this->assertNotEmpty($cardEdits[0]['reply_markup']['inline_keyboard']);
         $this->assertSame('2026-10-23 09:10:00', $ticket->started_at);
         // An accepted click only stops the spinner.
         $this->assertSame(['callback_query_id' => 'cb'.$techCard], $this->sent('answerCallbackQuery')->last());
@@ -283,6 +289,55 @@ class BotTeleWebhookTest extends TestCase
         $resolvedCard = $this->sent('editMessageText')->last();
         $this->assertSame(self::MERCHANT_CHAT, $resolvedCard['chat_id']);
         $this->assertStringContainsString('Status : 🟢', $resolvedCard['text']);
+    }
+
+    public function test_take_click_on_an_already_taken_ticket_brings_its_card_up_to_assigned(): void
+    {
+        $ticket = $this->openTicket();
+        $techCard = (int) $ticket->cs_group_message_id;
+
+        $this->at('2026-10-23 09:05:00');
+        $this->click('take_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+
+        // Pretend the card edits timed out: the card still says Take Ticket and the PIC clicks it again.
+        $editsBefore = $this->sent('editMessageText')->count();
+        $messagesBefore = $this->sent('sendMessage')->count();
+        $this->click('take_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+
+        $edits = $this->sent('editMessageText')->slice($editsBefore)->values();
+        $this->assertSame('progress_'.$ticket->ticket_id, $edits->where('message_id', $techCard)->first()['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->assertSame($messagesBefore, $this->sent('sendMessage')->count());
+
+        // Someone else clicking the stale card gets the card fixed and is told who has it.
+        $this->click('take_'.$ticket->ticket_id, 999, self::TECH_CHAT, $techCard);
+        $this->assertSame('Ticket '.$ticket->ticket_id.' sudah diambil oleh Tech User.', $this->sent('sendMessage')->last()['text']);
+        $this->assertSame(self::TECH, (int) $ticket->refresh()->assigned_user_id);
+    }
+
+    public function test_start_click_on_an_already_started_ticket_restores_the_buttons_for_the_pic(): void
+    {
+        $ticket = $this->openTicket();
+        $techCard = (int) $ticket->cs_group_message_id;
+
+        $this->at('2026-10-23 09:05:00');
+        $this->click('take_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+        $this->at('2026-10-23 09:10:00');
+        $this->click('progress_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+
+        // Pretend that card edit timed out: the card still shows Start Investigation and gets clicked again.
+        $this->at('2026-10-23 09:30:00');
+        $editsBefore = $this->sent('editMessageText')->count();
+        $this->click('progress_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $techCard);
+
+        $edits = $this->sent('editMessageText')->slice($editsBefore)->where('message_id', $techCard)->values();
+        $this->assertCount(1, $edits);
+        $this->assertSame('update_'.$ticket->ticket_id, $edits[0]['reply_markup']['inline_keyboard'][0][0]['callback_data']);
+        $this->assertSame(['callback_query_id' => 'cb'.$techCard], $this->sent('answerCallbackQuery')->last());
+        $this->assertSame('2026-10-23 09:10:00', $ticket->refresh()->started_at);
+
+        // Anyone else still gets the refusal.
+        $this->click('progress_'.$ticket->ticket_id, 999, self::TECH_CHAT, $techCard);
+        $this->assertSame('Status tiket sekarang ON_PROGRESS, tombol ini sudah tidak berlaku.', $this->sent('answerCallbackQuery')->last()['text']);
     }
 
     public function test_take_deletes_other_open_reminder_cards(): void
@@ -428,11 +483,6 @@ class BotTeleWebhookTest extends TestCase
         $this->assertSame(collect([$approvalCard, $promptId, $noteId])->sort()->values()->all(), $approvalDeleted);
         $this->assertTrue($this->sent('deleteMessage')->contains(fn (array $p): bool => $p['chat_id'] === self::MERCHANT_CHAT && $p['message_id'] === (int) $ticket->merchant_message_id));
         $this->assertFalse($this->sent('editMessageText')->contains('message_id', $approvalCard));
-
-        // The merchant is told why, with the note escaped like any other card text.
-        $notice = $this->sent('sendMessage')->last();
-        $this->assertSame(self::MERCHANT_CHAT, $notice['chat_id']);
-        $this->assertSame('<b>'.$ticket->ticket_id."</b>\nTiket ditolak.\nAlasan : IP bukan static", $notice['text']);
     }
 
     public function test_rejecting_an_approved_ticket_also_deletes_its_approval_card(): void

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\BalanceReportLine;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** Receives the "update saldo" reports Co PayGrid reads in the WhatsApp group. */
+class BalanceReportController extends Controller
+{
+    public function store(Request $request): JsonResponse
+    {
+        $token = (string) config('services.co_paygrid.token');
+        abort_unless($token !== '' && hash_equals($token, (string) $request->bearerToken()), 401);
+
+        $data = $request->validate([
+            'message_id' => ['required', 'string', 'max:190'],
+            'reported_at' => ['required', 'date'],
+            'reporter_name' => ['nullable', 'string', 'max:255'],
+            'reporter_phone' => ['nullable', 'string', 'max:30'],
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.account' => ['required', 'string', 'max:100'],
+            'lines.*.amount' => ['required', 'integer'],
+        ]);
+
+        // The same message sent twice (the bot retries) only updates its rows.
+        foreach ($data['lines'] as $line) {
+            BalanceReportLine::query()->updateOrCreate(
+                ['message_id' => $data['message_id'], 'account' => $line['account']],
+                ['amount' => $line['amount'], 'reported_at' => $data['reported_at'], 'reporter_name' => $data['reporter_name'] ?? null, 'reporter_phone' => $data['reporter_phone'] ?? null],
+            );
+        }
+
+        return response()->json(['ok' => true, 'lines' => count($data['lines'])]);
+    }
+}

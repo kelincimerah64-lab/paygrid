@@ -81,7 +81,7 @@ class BotTeleHealthCheckCommand extends Command
         $errors = $this->logErrors($now->subHour());
         if ($errors !== []) {
             arsort($errors);
-            $lines = array_map(fn (string $what, int $n): string => '• '.e($what).' ×'.$n, array_keys($errors), $errors);
+            $lines = array_map(fn (string $what, int $n): string => '• '.e($what).' ×'.$n."\n  ↳ Dugaan: ".e($this->guess($what)), array_keys($errors), $errors);
             $findings[] = '🧯 <b>'.array_sum($errors).' error bot di log</b>'."\n".implode("\n", array_slice($lines, 0, self::MAX_IDS));
         }
 
@@ -109,17 +109,19 @@ class BotTeleHealthCheckCommand extends Command
         // Log lines are stamped in the app timezone, not the bot's Jakarta time.
         $sinceStamp = $since->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s');
         $counts = [];
-        foreach (explode("\n", $tail) as $line) {
-            if (! preg_match('/^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] \w+\.(WARNING|ERROR|CRITICAL): (.*)$/', $line, $m) || $m[1] < $sinceStamp) {
+        // One entry per log record: Telegram's error description sits on the line after the header.
+        foreach (preg_split('/\n(?=\[\d{4}-)/', $tail) as $entry) {
+            if (! preg_match('/^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] \w+\.(WARNING|ERROR|CRITICAL): (.*)$/s', $entry, $m) || $m[1] < $sinceStamp) {
                 continue;
             }
             if (str_starts_with($m[3], 'bottele.')) {
                 if (str_contains($m[3], '"method":"answerCallbackQuery"')) {
                     continue;
                 }
-                $what = strtok($m[3], ' ').(preg_match('/"method":"(\w+)"/', $m[3], $method) ? ' '.$method[1] : '');
+                $what = strtok($m[3], ' ').(preg_match('/"method":"(\w+)"/', $m[3], $method) ? ' '.$method[1] : '')
+                    .(preg_match('/description\W+([^"\\\\]+)/', $m[3], $reason) ? ' — '.$reason[1] : '');
             } elseif ($m[2] !== 'WARNING' && str_contains($m[3], 'BotTele')) {
-                $what = mb_strimwidth($m[3], 0, 120, '…');
+                $what = mb_strimwidth(strtok($m[3], "\n"), 0, 120, '…');
             } else {
                 continue;
             }
@@ -127,6 +129,35 @@ class BotTeleHealthCheckCommand extends Command
         }
 
         return $counts;
+    }
+
+    /** A likely cause for a logged error, from Telegram's reason where there is one. */
+    private function guess(string $what): string
+    {
+        foreach ([
+            'chat not found' => 'bot belum ada di grup/chat itu, ID grup berubah (grup di-upgrade jadi supergroup), atau penerima belum /start ke bot',
+            "can't initiate conversation" => 'penerima belum pernah /start ke bot',
+            'bot was blocked' => 'penerima memblokir bot',
+            'bot was kicked' => 'bot dikeluarkan dari grup',
+            'not a member' => 'bot bukan anggota grup itu',
+            'not enough rights' => 'bot bukan admin atau haknya kurang di grup itu',
+            'upgraded to a supergroup' => 'grup di-upgrade jadi supergroup; ganti ID lama ke ID baru (-100...)',
+            'message is not modified' => 'isi pesan sama dengan sebelumnya; aman diabaikan',
+            'message to edit not found' => 'pesan yang mau diubah sudah dihapus; biasanya aman diabaikan',
+            'message to delete not found' => 'pesan sudah dihapus lebih dulu; aman diabaikan',
+            "message can't be deleted" => 'pesan lebih dari 48 jam, atau bot bukan admin',
+            'Too Many Requests' => 'terkena batas kirim Telegram karena terlalu banyak pesan sekaligus',
+            'Unauthorized' => 'token bot salah atau sudah dicabut',
+            'telegram_not_configured' => 'BOTTELE_TELEGRAM_BOT_TOKEN kosong di .env',
+        ] as $needle => $cause) {
+            if (stripos($what, $needle) !== false) {
+                return $cause;
+            }
+        }
+
+        return str_contains($what, 'telegram_call_failed')
+            ? 'Telegram tidak bisa dihubungi (koneksi server putus/lambat) atau error baru; cek laravel.log'
+            : 'error di kode bot; cek stack trace di laravel.log';
     }
 
     private function ids(iterable $ids): string

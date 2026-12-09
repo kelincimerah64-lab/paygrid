@@ -91,6 +91,8 @@ class MenuBuilder
         // MA/superadmin also open CS Pusat pages, but broadcast is CS Pusat only.
         if (auth()->user()?->role === 'cs_pusat') {
             $menu[] = ['key' => 'broadcast-telegram', 'label' => 'Broadcast Telegram', 'url' => route('center-support.broadcast')];
+            $menu[] = ['key' => 'bot-directory', 'label' => 'Daftar Bot Telegram', 'url' => route('center-support.bot-directory')];
+            $menu[] = ['key' => 'balance-report', 'label' => 'Laporan Saldo', 'url' => route('center-support.balance-report')];
         }
 
         return $menu;

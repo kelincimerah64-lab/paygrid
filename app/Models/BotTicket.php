@@ -33,9 +33,17 @@ class BotTicket extends Model
         return static::query()->where('ticket_id', $ticketId)->first();
     }
 
-    /** HGT-{Ymd Jakarta}-{epoch ms}{5 random digits}, same shape as n8n "Generate Ticket". */
+    /**
+     * HGT-{ymd Jakarta}-{4 random digits}, 10 digits in all so people can read it out (n8n used 27).
+     * ponytail: a free number is looked up first; two tickets racing to the same number in the same
+     * instant would hit the unique index. Switch to a per-day sequence row if volume ever makes that real.
+     */
     public static function newTicketId(): string
     {
-        return 'HGT-'.BotTime::now()->format('Ymd').'-'.(int) floor(microtime(true) * 1000).str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
+        do {
+            $id = 'HGT-'.BotTime::now()->format('ymd').'-'.str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        } while (static::query()->where('ticket_id', $id)->exists());
+
+        return $id;
     }
 }

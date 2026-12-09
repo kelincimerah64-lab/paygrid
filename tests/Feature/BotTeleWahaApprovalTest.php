@@ -98,7 +98,7 @@ class BotTeleWahaApprovalTest extends TestCase
 
         $botTicket = BotTicket::findByTicketId((string) $ticket->bot_ticket_id);
         $this->assertNotNull($botTicket);
-        $this->assertMatchesRegularExpression('/^HGT-\d{8}-\d{18}$/', $botTicket->ticket_id);
+        $this->assertMatchesRegularExpression('/^HGT-\d{6}-\d{4}$/', $botTicket->ticket_id);
         $this->assertSame('IP Whitelist / VPN', $botTicket->category);
         $this->assertSame('WAITING_APPROVAL', $botTicket->status);
         $this->assertSame('WAITING_APPROVAL', $botTicket->approval_status);

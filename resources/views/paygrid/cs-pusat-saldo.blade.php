@@ -1,0 +1,47 @@
+@extends('layouts.paygrid')
+
+@section('content')
+<div class="qris-hero">
+    <div>
+        <div class="eyebrow">CS Pusat</div>
+        <h1>Laporan Saldo</h1>
+    </div>
+</div>
+
+<section class="card qris-panel section">
+    <div class="qris-toolbar">
+        <h2>Update saldo dari grup WhatsApp</h2>
+        <form method="get" class="export-status-group">
+            <label>Tanggal<input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"></label>
+        </form>
+    </div>
+    <div class="table-wrap">
+        <table class="table qris-table">
+            <thead>
+                <tr>
+                    <th>Jam</th>
+                    <th>Username WA</th>
+                    <th>No. Telepon</th>
+                    @foreach($accounts as $account)<th>{{ $account }}</th>@endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($reports as $lines)
+                    @php($first = $lines->first())
+                    <tr>
+                        <td data-label="Jam">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
+                        <td data-label="Username WA">{{ $first->reporter_name ?: '-' }}</td>
+                        <td data-label="No. Telepon">{{ $first->reporter_phone ?: '-' }}</td>
+                        @foreach($accounts as $account)
+                            @php($line = $lines->firstWhere('account', $account))
+                            <td data-label="{{ $account }}">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
+                        @endforeach
+                    </tr>
+                @empty
+                    <tr><td colspan="{{ $accounts->count() + 3 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>
+@endsection

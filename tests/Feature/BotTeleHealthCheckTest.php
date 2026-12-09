@@ -70,6 +70,9 @@ class BotTeleHealthCheckTest extends TestCase
             '[2026-11-03 05:59:59] production.ERROR: bottele.telegram_call_failed {"method":"sendMessage"}',
             '[2026-11-03 06:10:00] production.WARNING: bottele.telegram_call_failed {"method":"editMessageText","chat_id":1}',
             '[2026-11-03 06:20:00] production.WARNING: bottele.telegram_call_failed {"method":"editMessageText","chat_id":2}',
+            '[2026-11-03 06:25:00] production.WARNING: bottele.telegram_call_failed {"method":"getChat","chat_id":"-100","message":"HTTP request returned status code 400:',
+            '{\"ok\":false,\"error_code\":400,\"description\":\"Bad Request: chat not found\"}',
+            '"} ',
             '[2026-11-03 06:30:00] production.WARNING: bottele.telegram_call_failed {"method":"answerCallbackQuery","chat_id":null}',
             '[2026-11-03 06:40:00] production.ERROR: cURL error 28: timed out for https://app.magnetopay.com/api',
             '[2026-11-03 06:50:00] production.ERROR: Undefined index in App\Services\BotTele\TicketFlow.php:91',
@@ -89,7 +92,11 @@ class BotTeleHealthCheckTest extends TestCase
         $this->assertStringContainsString('• HGT-WAIT', $text);
         $this->assertStringNotContainsString('HGT-WAIT-OLD', $text);
         $this->assertStringContainsString("1 tiket lama ikut diproses</b>", $text);
-        $this->assertStringContainsString('3 error bot di log', $text);
+        $this->assertStringContainsString('4 error bot di log', $text);
+        $this->assertStringContainsString('• bottele.telegram_call_failed getChat — Bad Request: chat not found ×1', $text);
+        $this->assertStringContainsString('Dugaan: bot belum ada di grup', $text);
+        $this->assertStringContainsString('Dugaan: Telegram tidak bisa dihubungi', $text);
+        $this->assertStringContainsString('Dugaan: error di kode bot', $text);
         $this->assertStringContainsString('• bottele.telegram_call_failed editMessageText ×2', $text);
         $this->assertStringContainsString('TicketFlow.php:91 ×1', $text);
         $this->assertStringNotContainsString('magnetopay', $text);
