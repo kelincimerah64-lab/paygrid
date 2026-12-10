@@ -10,10 +10,15 @@
 
 <section class="card qris-panel section">
     <div class="qris-toolbar">
-        <h2>Update saldo dari grup WhatsApp</h2>
+        <h2>Daily Balance Report</h2>
         <form method="get" class="export-status-group">
+            <input type="hidden" name="tab" value="{{ $tab }}">
             <label>Tanggal<input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"></label>
         </form>
+    </div>
+    <div class="export-status-group" style="margin-bottom:12px">
+        <a class="btn compact-btn {{ $tab === 'saldo' ? 'primary' : '' }}" href="{{ route('center-support.balance-report', ['date' => $date]) }}">Saldo</a>
+        <a class="btn compact-btn {{ $tab === 'status' ? 'primary' : '' }}" href="{{ route('center-support.balance-report', ['date' => $date, 'tab' => 'status']) }}">Status Layanan</a>
     </div>
     <div class="table-wrap">
         <table class="table qris-table">
@@ -21,12 +26,15 @@
                 <tr>
                     <th>DATE</th>
                     <th>Update Time</th>
-                    <th>Username WA</th>
-                    <th>No. Telepon</th>
-                    @foreach($accounts as $account)<th>{{ $account }}</th>@endforeach
-                    <th>Status Layanan</th>
-                    <th>Catatan</th>
-                    <th>PIC CS</th>
+                    <th>USERNAME WA</th>
+                    <th>NO. TELEPON</th>
+                    @if($tab === 'saldo')
+                        @foreach($headers as $head)<th>{{ $head[0] }}@if($head[1])<br><span style="font-weight:500">{{ $head[1] }}</span>@endif</th>@endforeach
+                    @else
+                        <th>Status Layanan</th>
+                        <th>Catatan</th>
+                        <th>PIC CS</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -35,19 +43,22 @@
                     <tr>
                         <td data-label="DATE">{{ $first->reported_at->timezone('Asia/Jakarta')->format('d/m/Y') }}</td>
                         <td data-label="Update Time">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
-                        <td data-label="Username WA">{{ $first->reporter_name ?: '-' }}</td>
+                        <td data-label="Username WA">{{ $csNames[$first->reporter_phone] ?? ($first->reporter_name ?: '-') }}</td>
                         <td data-label="No. Telepon">{{ $first->reporter_phone ?: '-' }}</td>
+                        @if($tab === 'saldo')
                         @foreach($accounts as $account)
                             @php($line = $lines->firstWhere('account', $account))
-                            <td data-label="{{ $account }}">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
+                            <td data-label="{{ $headers[$loop->index][0] }} {{ $headers[$loop->index][1] }}">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
                         @endforeach
+                        @else
                         @php($detail = $details->get($first->message_id))
-                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service){{ $service['name'] }}: {{ $service['status'] }}@if(! $loop->last)<br>@endif @empty - @endforelse</td>
+                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['name'] }}: {{ $service['status'] }}</span>@if(! $loop->last)<br>@endif @empty - @endforelse</td>
                         <td data-label="Catatan">{{ $detail?->remarks ?: '-' }}</td>
-                        <td data-label="PIC CS">{{ $detail?->pic ?: '-' }}</td>
+                        <td data-label="PIC CS">{{ trim(preg_replace('/@[0-9]{6,}/', '', (string) $detail?->pic)) ?: '-' }}</td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $accounts->count() + 7 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
+                    <tr><td colspan="{{ $tab === 'saldo' ? $accounts->count() + 4 : 6 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BalanceReport;
+use App\Models\BotPersonnel;
 use App\Models\BalanceReportLine;
 use App\Services\Navigation\MenuBuilder;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,15 @@ use Illuminate\View\View;
 /** CS Pusat page "Laporan Saldo": the balance reports from the WhatsApp group, one row per report, one column per account. */
 class BalanceReportController extends Controller
 {
+    /** account name as the CS writes it (lower case) => [short name, full name]. Other accounts show their own name in capitals. */
+    private const ACCOUNT_HEADERS = [
+        'nobu e-wallet' => ['NOBU', 'E-Wallet'],
+        'nobu ovb (bi-fast & rtol)' => ['NOBU', 'BI-Fast & RTOL'],
+        'durpay' => ['DURPAY', 'DurianPay'],
+        'magneto hg-amin' => ['MAGNETO', null],
+        'tgp' => ['TGP', 'Trust GlobalPay'],
+    ];
+
     public function index(Request $request): View
     {
         $zone = 'Asia/Jakarta';
@@ -23,12 +33,20 @@ class BalanceReportController extends Controller
             ->orderBy('reported_at')->orderBy('id')
             ->get();
 
+        $accounts = $lines->pluck('account')->unique()->values();
+
         return view('paygrid.cs-pusat-saldo', [
+            // Header of each account column, as Koh Michael wants it: the short name, and under it the full name.
+            'headers' => $accounts->map(fn (string $account): array => self::ACCOUNT_HEADERS[mb_strtolower($account)] ?? [mb_strtoupper($account), null]),
+            // A reporter who is on the CS list shows by the name there, not by the name on their WhatsApp.
+            'csNames' => BotPersonnel::query()->whereIn('phone', $lines->pluck('reporter_phone')->filter()->unique())->pluck('name', 'phone'),
             'roleLabel' => 'CS Pusat',
             'menus' => app(MenuBuilder::class)->centerSupport($request->user()),
             'active' => 'balance-report',
             'date' => $date->toDateString(),
-            'accounts' => $lines->pluck('account')->unique()->values(),
+            // Koh Michael: service status, notes and PIC go in a second tab.
+            'tab' => $request->query('tab') === 'status' ? 'status' : 'saldo',
+            'accounts' => $accounts,
             'reports' => $lines->groupBy('message_id'),
             'details' => BalanceReport::query()->whereIn('message_id', $lines->pluck('message_id')->unique())->get()->keyBy('message_id'),
         ]);

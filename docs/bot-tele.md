@@ -214,7 +214,8 @@ Decisions and deviations in these jobs:
 
 Not in n8n. Code: `CsShiftFlow`.
 
-- CS are the "cs" entries on the "Daftar Bot Telegram" page (plus `BOTTELE_CS_USER_IDS`).
+- CS are the active people of the CS department on the "CS & Tech Support" page (CS Pusat), table `bot_personnel`; the bot knows a CS by the Telegram user id on their record (plus `BOTTELE_CS_USER_IDS`). The old "cs" entries of the contact list were moved there by migration `2026_12_10_120000`.
+- The same page holds the usual shift of each person and day-by-day changes (`bot_personnel_schedule`), the shift hours and how many people each shift needs (`BOTTELE_CS_SHIFT_TARGETS`, default `6,8,6`).
 - A CS sends `/absen` (or `absen` in a private chat). The shift follows the clock; their check-in never makes them a technician.
 - `/botcs1`, `/botcs2` or `/botcs3` in a group tags the CS who checked in for that shift, five per message. A shift that is over tags nobody.
 - Shift start times: `BOTTELE_CS_SHIFT_STARTS` (default `08:00,15:00,23:00`). Early check-in allowance: `BOTTELE_CS_SHIFT_EARLY_MINUTES` (default 60).

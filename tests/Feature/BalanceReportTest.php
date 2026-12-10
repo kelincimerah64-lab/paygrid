@@ -62,7 +62,7 @@ class BalanceReportTest extends TestCase
     {
         config(['services.saldo_reports.token' => 'co-secret']);
         $at = CarbonImmutable::parse('2026-12-10 12:05:00', 'Asia/Jakarta')->toIso8601String();
-        $payload = $this->report(['reported_at' => $at, 'services' => [['name' => 'WD Jalur INA', 'status' => 'AMAN']], 'remarks' => 'OVO gangguan', 'pic' => 'Resa Wijaya']);
+        $payload = $this->report(['reported_at' => $at, 'services' => [['name' => 'WD Jalur INA', 'status' => 'AMAN']], 'remarks' => 'OVO gangguan', 'pic' => 'Resa Wijaya @27115489173932']);
 
         $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $payload)->assertOk();
         // Sent again with an edit: still one row, with the new text.
@@ -71,7 +71,10 @@ class BalanceReportTest extends TestCase
 
         $this->assertSame(2, BalanceReport::query()->count());
         $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']))
-            ->assertOk()->assertSee('WD Jalur INA: AMAN')->assertSee('OVO normal')->assertSee('Resa Wijaya');
+            ->assertOk()->assertDontSee('WD Jalur INA: AMAN');
+        // Service status, notes and PIC sit in the second tab; a raw WhatsApp tag id is hidden.
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-10', 'tab' => 'status']))
+            ->assertOk()->assertSee('WD Jalur INA: AMAN')->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
     }
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void
@@ -111,9 +114,10 @@ class BalanceReportTest extends TestCase
         $this->actingAs($this->csPusat());
         $this->assertSame(['08:00', '15:00', '23:00'], CsShiftFlow::starts());
 
-        $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['07:00', '14:30', '22:00']])->assertSessionHas('status');
+        $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['07:00', '14:30', '22:00'], 'targets' => [5, 7, 4]])->assertSessionHas('status');
         $this->assertSame(['07:00', '14:30', '22:00'], CsShiftFlow::starts());
-        $this->get(route('center-support.bot-directory'))->assertSee('value="14:30"', false);
+        $this->assertSame([5, 7, 4], CsShiftFlow::targets());
+        $this->get(route('center-support.personnel'))->assertSee('value="14:30"', false);
 
         $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['07:00', '07:00', '22:00']])->assertSessionHasErrors();
         $this->post(route('center-support.bot-directory.shifts'), ['starts' => ['7am', '14:30', '22:00']])->assertSessionHasErrors();

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BotPersonnel;
 use App\Models\BotSession;
 use App\Models\BotTelegramContact;
 use App\Models\BotTicket;
@@ -185,7 +186,7 @@ class BotTeleChatRequestTest extends TestCase
         $this->assertStringContainsString('kategori', $this->sent('sendMessage')->last()['text']);
         BotSession::query()->delete();
         BotTelegramContact::query()->where('role', 'pic')->delete();
-        BotTelegramContact::query()->create(['role' => 'cs', 'telegram_user_id' => self::SENDER, 'name' => 'CS']);
+        BotPersonnel::query()->create(['name' => 'CS', 'department' => 'cs', 'telegram_user_id' => (string) self::SENDER]);
         $this->say('/support', messageId: 2066);
         $this->assertSame(1, BotSession::query()->count());
 

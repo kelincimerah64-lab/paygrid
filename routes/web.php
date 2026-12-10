@@ -228,6 +228,10 @@ Route::get('/cs-pusat/bot-telegram', [\App\Http\Controllers\BotDirectoryControll
 Route::post('/cs-pusat/bot-telegram', [\App\Http\Controllers\BotDirectoryController::class, 'store'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.store');
 Route::post('/cs-pusat/bot-telegram/shift', [\App\Http\Controllers\BotDirectoryController::class, 'updateShifts'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.shifts');
 Route::get('/cs-pusat/laporan-saldo', [\App\Http\Controllers\BalanceReportController::class, 'index'])->name('center-support.balance-report');
+Route::get('/cs-pusat/cs-tech', [\App\Http\Controllers\SupportPersonnelController::class, 'index'])->name('center-support.personnel');
+Route::post('/cs-pusat/cs-tech', [\App\Http\Controllers\SupportPersonnelController::class, 'store'])->middleware('throttle:dashboard-writes')->name('center-support.personnel.store');
+Route::post('/cs-pusat/cs-tech/jadwal', [\App\Http\Controllers\SupportPersonnelController::class, 'schedule'])->middleware('throttle:dashboard-writes')->name('center-support.personnel.schedule');
+Route::post('/cs-pusat/cs-tech/{person}', [\App\Http\Controllers\SupportPersonnelController::class, 'update'])->whereNumber('person')->middleware('throttle:dashboard-writes')->name('center-support.personnel.update');
 Route::delete('/cs-pusat/bot-telegram/{contact}', [\App\Http\Controllers\BotDirectoryController::class, 'destroy'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.destroy');
 });
 

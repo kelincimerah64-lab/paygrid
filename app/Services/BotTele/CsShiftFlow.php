@@ -19,6 +19,14 @@ class CsShiftFlow extends Flow
         return $saved ? explode(',', $saved) : (array) config('bottele.cs_shift_starts');
     }
 
+    /** @return list<int> how many people shift 1, 2 and 3 need: as saved on the website, else from the config */
+    public static function targets(): array
+    {
+        $saved = DB::connection('bottele')->table('bot_settings')->where('key', 'cs_shift_targets')->value('value');
+
+        return array_map('intval', $saved ? explode(',', $saved) : (array) config('bottele.cs_shift_targets'));
+    }
+
     public function checkIn(array $u): void
     {
         $now = BotTime::now();

@@ -8,14 +8,14 @@ use Illuminate\Support\Collection;
 /**
  * Everyone the support bot needs to know, managed by CS Pusat on the "Daftar Bot Telegram" page:
  * - pic:    approved list; may request WL IP / Create User / Reset Password (by user id or @username)
- * - cs:     CS team; earns reaction points
+ * - cs:     moved to BotPersonnel (page "CS & Tech Support"); old rows are copied there by a migration
  * - notify: gets the "send the password by hand" push and the weekly points recap (must /start the bot)
  * - group:  merchant group; the bot reads requests there and names the merchant on its tickets
  * The BOTTELE_* .env lists still work and are added to these.
  */
 class BotTelegramContact extends Model
 {
-    public const ROLES = ['pic', 'cs', 'notify', 'group'];
+    public const ROLES = ['pic', 'notify', 'group'];
 
     protected $connection = 'bottele';
 
@@ -55,20 +55,22 @@ class BotTelegramContact extends Model
     public static function isRegistered(mixed $userId, mixed $username): bool
     {
         return static::query()
-            ->whereIn('role', ['pic', 'cs', 'notify'])
+            ->whereIn('role', ['pic', 'notify'])
             ->where(function ($q) use ($userId, $username) {
                 $q->where('telegram_user_id', $userId);
                 if ((string) $username !== '') {
                     $q->orWhere('telegram_username', $username);
                 }
             })
-            ->exists();
+            ->exists()
+            // The CS and Tech Support team are on their own page now.
+            || BotPersonnel::query()->active()->where('telegram_user_id', (string) $userId)->exists();
     }
 
     /** @return list<string> */
     public static function csUserIds(): array
     {
-        return self::merged('bottele.cs_user_ids', static::query()->where('role', 'cs')->pluck('telegram_user_id'));
+        return self::merged('bottele.cs_user_ids', BotPersonnel::query()->active()->where('department', 'cs')->whereNotNull('telegram_user_id')->pluck('telegram_user_id'));
     }
 
     /** @return list<string> recipients of one push list ($configKey) plus everyone registered as notify */

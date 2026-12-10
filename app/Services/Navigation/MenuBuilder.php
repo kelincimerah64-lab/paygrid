@@ -93,6 +93,7 @@ class MenuBuilder
             $menu[] = ['key' => 'broadcast-telegram', 'label' => 'Broadcast Telegram', 'url' => route('center-support.broadcast')];
             $menu[] = ['key' => 'bot-directory', 'label' => 'Daftar Bot Telegram', 'url' => route('center-support.bot-directory')];
             $menu[] = ['key' => 'balance-report', 'label' => 'Laporan Saldo', 'url' => route('center-support.balance-report')];
+            $menu[] = ['key' => 'personnel', 'label' => 'CS & Tech Support', 'url' => route('center-support.personnel')];
         }
 
         return $menu;

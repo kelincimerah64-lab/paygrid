@@ -44,6 +44,8 @@ return [
 
     // Start time (WIB) of CS shift 1, 2 and 3; each shift ends where the next one starts.
     'cs_shift_starts' => array_map('trim', explode(',', (string) env('BOTTELE_CS_SHIFT_STARTS', '08:00,15:00,23:00'))),
+    // How many people each shift needs (Koh Michael: 6, 8, 6); the "CS & Tech Support" page counts coverage against it.
+    'cs_shift_targets' => array_map('intval', explode(',', (string) env('BOTTELE_CS_SHIFT_TARGETS', '6,8,6'))),
     // A CS who checks in this many minutes early counts for the shift about to start.
     'cs_shift_early_minutes' => (int) env('BOTTELE_CS_SHIFT_EARLY_MINUTES', 60),
 

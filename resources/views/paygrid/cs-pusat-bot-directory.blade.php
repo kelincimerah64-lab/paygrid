@@ -7,11 +7,6 @@
             'help' => 'Hanya PIC di daftar ini yang bisa request WL IP, Create User, dan Reset Password lewat chat grup. Request dari orang lain diabaikan bot. Cukup isi @username atau user ID.',
             'columns' => ['@Username', 'User ID', 'Merchant'],
         ],
-        'cs' => [
-            'title' => 'CS (Poin Reaksi)',
-            'help' => 'CS di daftar ini mendapat 1 poin setiap ada reaksi dari merchant ke pesannya. Wajib user ID Telegram (cek lewat @userinfobot).',
-            'columns' => ['Nama', 'User ID'],
-        ],
         'notify' => [
             'title' => 'Penerima Notifikasi',
             'help' => 'Menerima chat pribadi dari bot: pengingat kirim password manual setelah Reset Password selesai, dan rekap poin CS tiap Senin 09.00. Orangnya wajib klik Start di bot @Merchant1_Support1_bot sekali.',
@@ -40,18 +35,8 @@
     <section class="card pad section"><span class="badge danger">{{ $errors->first() }}</span></section>
 @endif
 
-<section class="card qris-panel section" id="shift">
-    <div class="qris-toolbar"><h2>Jam Shift CS</h2></div>
-    <div class="pad">
-        <div class="sub">Jam mulai tiap shift (WIB). Tiap shift berakhir saat shift berikutnya mulai; shift 3 lewat tengah malam. Dipakai perintah /botcs1, /botcs2, /botcs3 di Telegram.</div>
-        <form method="post" action="{{ route('center-support.bot-directory.shifts') }}" class="section export-status-group">
-            @csrf
-            @foreach($shiftStarts as $i => $start)
-                <label>Shift {{ $i + 1 }} mulai<input type="time" name="starts[]" required value="{{ old('starts.'.$i, $start) }}"></label>
-            @endforeach
-            <button class="btn primary">Simpan</button>
-        </form>
-    </div>
+<section class="card pad section">
+    <div class="sub">CS dan Tech Support (nama, nomor WhatsApp, ID Telegram, shift, jam shift) sekarang diatur di <a href="{{ route('center-support.personnel') }}"><strong>CS &amp; Tech Support</strong></a>. Bot Telegram membaca daftar CS dari sana.</div>
 </section>
 
 @foreach($sections as $role => $section)
