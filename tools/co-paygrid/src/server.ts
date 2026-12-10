@@ -127,8 +127,8 @@ async function answer(message: IncomingMessage): Promise<void> {
 // The chats the bot reads, and where it answers: the group, and each member's private chat. All others are ignored.
 const allowed = new Map<string, string>();
 const poll = chatPoller(waha, allowed, (message) => {
-  // The balance group is only read: whatever is written there, the bot never answers in it.
-  if (config.saldo && message.chat === config.saldo.groupId) {
+  // The balance groups are only read: whatever is written there, even a tag, the bot never answers in them.
+  if (config.saldo?.groupIds.includes(message.chat)) {
     const saldo = config.saldo;
     jobs(async () => {
       if (await recordBalance(message, saldo)) console.log(`[co] balance report from ${message.senderName || 'unknown'} sent to PayGrid`);
@@ -150,7 +150,7 @@ async function connect(): Promise<void> {
       ? `WA_GROUP_ID kosong, jadi hanya japri. Grup nomor bot:\n${groups.map((g) => `${g.id}  ${g.name}`).join('\n')}`
       : 'WA_GROUP_ID kosong dan nomor bot belum ada di grup mana pun, jadi hanya japri.');
   }
-  if (config.saldo) allowed.set(config.saldo.groupId, config.saldo.groupId);
+  for (const id of config.saldo?.groupIds ?? []) allowed.set(id, id);
   for (const phone of members.keys()) {
     const privateChat = `${phone}@c.us`;
     allowed.set(await waha.learn(phone), privateChat);

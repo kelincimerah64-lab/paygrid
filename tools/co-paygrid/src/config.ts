@@ -45,9 +45,9 @@ export function loadConfig() {
     gemini: geminiKey ? { apiKey: geminiKey, model: process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest' } : null,
     // Group and members may stay empty until the number is linked: the bot then prints the group ids.
     co: { groupId: process.env.WA_GROUP_ID?.trim() ?? '', members: parseMembers(process.env.MEMBERS ?? '') },
-    // A group where "update saldo" reports are read and sent to the PayGrid website. The bot never writes in it. Off unless all three are set.
+    // Groups (one or more ids, comma-separated) where balance reports are read and sent to the PayGrid website. The bot never writes in them. Off unless all three are set.
     saldo: process.env.SALDO_GROUP_ID?.trim() && process.env.PAYGRID_URL?.trim() && process.env.SALDO_REPORT_TOKEN?.trim()
-      ? { groupId: process.env.SALDO_GROUP_ID.trim(), url: process.env.PAYGRID_URL.trim().replace(/\/+$/, ''), token: process.env.SALDO_REPORT_TOKEN.trim() }
+      ? { groupIds: process.env.SALDO_GROUP_ID.split(',').map((id) => id.trim()).filter(Boolean), url: process.env.PAYGRID_URL.trim().replace(/\/+$/, ''), token: process.env.SALDO_REPORT_TOKEN.trim() }
       : null,
     model: process.env.AGENT_MODEL?.trim() || 'claude-opus-5-5',
     maxBudgetUsd: Number(process.env.MAX_BUDGET_USD ?? 1),

@@ -127,8 +127,8 @@ test('a report is posted to PayGrid with the day it was sent, the time written i
     return new Response('{}');
   }) as unknown as typeof fetch;
 
-  assert.equal(await recordBalance(message(REPORT), { groupId: '120@g.us', url: 'https://pay.test', token: 't0k' }, fetchFn), true);
-  assert.equal(await recordBalance(message('halo'), { groupId: '120@g.us', url: 'https://pay.test', token: 't0k' }, fetchFn), false);
+  assert.equal(await recordBalance(message(REPORT), { groupIds: ['120@g.us'], url: 'https://pay.test', token: 't0k' }, fetchFn), true);
+  assert.equal(await recordBalance(message('halo'), { groupIds: ['120@g.us'], url: 'https://pay.test', token: 't0k' }, fetchFn), false);
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://pay.test/api/saldo-reports');
@@ -141,5 +141,5 @@ test('a report is posted to PayGrid with the day it was sent, the time written i
 test('a refusal from PayGrid is an error, so it is logged and not mistaken for success', async () => {
   const refused = (async () => new Response('no', { status: 401 })) as unknown as typeof fetch;
 
-  await assert.rejects(recordBalance(message(REPORT), { groupId: 'g', url: 'https://pay.test', token: 'x' }, refused), /401/);
+  await assert.rejects(recordBalance(message(REPORT), { groupIds: ['g'], url: 'https://pay.test', token: 'x' }, refused), /401/);
 });

@@ -12,7 +12,7 @@ export interface BalanceReport {
 }
 
 export interface SaldoConfig {
-  groupId: string;
+  groupIds: string[];
   url: string;
   token: string;
 }
