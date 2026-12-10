@@ -49,6 +49,10 @@ export function loadConfig() {
     saldo: process.env.SALDO_GROUP_ID?.trim() && process.env.PAYGRID_URL?.trim() && process.env.SALDO_REPORT_TOKEN?.trim()
       ? { groupIds: process.env.SALDO_GROUP_ID.split(',').map((id) => id.trim()).filter(Boolean), url: process.env.PAYGRID_URL.trim().replace(/\/+$/, ''), token: process.env.SALDO_REPORT_TOKEN.trim() }
       : null,
+    // Messages pushed by WAHA through the PayGrid website, on this machine's own port. Off unless both are set; polling still runs.
+    webhook: process.env.WEBHOOK_PORT?.trim() && process.env.WEBHOOK_HMAC_KEY?.trim()
+      ? { port: Number(process.env.WEBHOOK_PORT), key: process.env.WEBHOOK_HMAC_KEY.trim() }
+      : null,
     model: process.env.AGENT_MODEL?.trim() || 'claude-opus-5-5',
     maxBudgetUsd: Number(process.env.MAX_BUDGET_USD ?? 1),
     maxExecuteBudgetUsd: Number(process.env.MAX_EXECUTE_BUDGET_USD ?? 5),

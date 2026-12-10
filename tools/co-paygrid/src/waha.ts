@@ -118,8 +118,9 @@ export function wahaClient(config: Config['waha'], fetchFn: typeof fetch = fetch
  * Returns one polling pass over the allowed chats (chat id => where to answer). The newest message of each chat,
  * when it is new and from someone else, goes to onMessage. Messages from before the bot started are ignored.
  *
- * ponytail: polling the last message only, so of two messages in the same chat within one interval the first is
- * missed; switch to WAHA webhooks once this runs on a server with a public address.
+ * Polling sees the last message only, so of two messages in the same chat within one interval the first is
+ * missed. The webhook (`poll.deliver`) is fed every message as WAHA gets it; both share one list of what was
+ * already handled, so a message that arrives both ways is handled once.
  */
 export function chatPoller(
   client: Pick<ReturnType<typeof wahaClient>, 'lastMessages' | 'toPhone'> & Partial<Pick<ReturnType<typeof wahaClient>, 'image'>>,
@@ -130,20 +131,28 @@ export function chatPoller(
   const since = Math.floor(startedAt / 1000);
   const seen = new Set<string>();
 
-  return async (): Promise<void> => {
+  /** One message of chat `id`, from the poll or the webhook. */
+  async function deliver(id: string, raw: WahaMessage | null | undefined): Promise<void> {
+    const answerTo = allowed.get(id);
+    // A picture without a caption has an empty body, but is still a message.
+    if (!answerTo || !raw || raw.fromMe || !raw.id || (!raw.body && !isImage(raw)) || raw.timestamp < since) return;
+    // The id alone could differ between the poll and the webhook, so the same chat, second and start of text count as the same message too.
+    const sameText = `${id}|${raw.timestamp}|${(raw.body ?? '').slice(0, 60)}`;
+    if (seen.has(raw.id) || seen.has(sameText)) return;
+    seen.add(raw.id);
+    seen.add(sameText);
+    // A Set keeps insertion order, so this drops the oldest ids.
+    while (seen.size > 2000) seen.delete(seen.values().next().value!);
+    const message = await readWahaMessage(raw, answerTo, client.toPhone);
+    const download = client.image;
+    if (download && isImage(raw)) message.image = () => download(id, raw.id);
+    onMessage(message);
+  }
+
+  const poll = async (): Promise<void> => {
     for (const chat of await client.lastMessages()) {
-      const id = typeof chat.id === 'string' ? chat.id : chat.id._serialized ?? '';
-      const answerTo = allowed.get(id);
-      const raw = chat.lastMessage;
-      // A picture without a caption has an empty body, but is still a message.
-      if (!answerTo || !raw || raw.fromMe || !raw.id || (!raw.body && !isImage(raw)) || raw.timestamp < since || seen.has(raw.id)) continue;
-      const message = await readWahaMessage(raw, answerTo, client.toPhone);
-      const download = client.image;
-      if (download && isImage(raw)) message.image = () => download(id, raw.id);
-      seen.add(raw.id);
-      // A Set keeps insertion order, so this drops the oldest id.
-      if (seen.size > 1000) seen.delete(seen.values().next().value!);
-      onMessage(message);
+      await deliver(typeof chat.id === 'string' ? chat.id : chat.id._serialized ?? '', chat.lastMessage);
     }
   };
+  return Object.assign(poll, { deliver });
 }

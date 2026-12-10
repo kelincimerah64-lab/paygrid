@@ -3,6 +3,8 @@ import type { IncomingMessage } from './whatsapp.ts';
 export interface BalanceReport {
   /** "14:14", the time written in the message. */
   time: string;
+  /** "2026-12-09", from the "Tanggal: 09/12/2026" line; null when the message has none or it is not a date. */
+  date: string | null;
   lines: Array<{ account: string; amount: number }>;
   /** "WD Jalur INA" : "AMAN", from a "Service Status" section. Empty when the report has none. */
   services: Array<{ name: string; status: string }>;
@@ -26,7 +28,8 @@ export function parseAmount(raw: string): number {
 /** A "update saldo ... pukul 14.14:" message with one "Account : Rp amount" line per account, else null. No AI: the numbers are read by pattern. */
 export function parseBalanceReport(text: string): BalanceReport | null {
   // WhatsApp bold (*...*) is dropped. The time is the first hh.mm on the "update saldo" (or "Update Pukul: [12:05 WIB]") line, so a typo in "pukul" does not matter.
-  const rows = text.replace(/\*/g, '').split('\n');
+  // WhatsApp also puts invisible joiners (U+2060, U+200B-U+200D, U+FEFF) next to the spaces of a pasted list, which would hide "1. Balance Monitoring" from the patterns.
+  const rows = text.replace(/[\u200b-\u200d\u2060\ufeff]/g, '').replace(/\*/g, '').split('\n');
   const headerRow = rows.find((row) => /update\s+(saldo|pukul)/i.test(row));
   const header = headerRow?.match(/(\d{1,2})[.:](\d{2})/);
   if (!header) return null;
@@ -61,8 +64,12 @@ export function parseBalanceReport(text: string): BalanceReport | null {
   });
   if (lines.size === 0) return null;
 
+  const written = rows.join('\n').match(/tanggal\s*:?\s*\[?\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/i);
+  const date = written ? `${written[3]}-${written[2].padStart(2, '0')}-${written[1].padStart(2, '0')}` : null;
+
   return {
     time: `${header[1].padStart(2, '0')}:${header[2]}`,
+    date: date && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date) ? date : null,
     lines: [...lines].map(([account, amount]) => ({ account, amount })),
     services,
     remarks: notes.join(' '),
@@ -75,8 +82,9 @@ export async function recordBalance(message: IncomingMessage, saldo: SaldoConfig
   const report = parseBalanceReport(message.text);
   if (!report) return false;
 
-  // The date is the day the message was sent (Jakarta); only the time is written in it.
-  const day = new Date((message.sentAt ?? Date.now() / 1000) * 1000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+  // The date written in the report ("Tanggal"), unless it is missing or more than a day away from the day it was sent (Jakarta): then a typo is likelier than a late report.
+  const sentDay = new Date((message.sentAt ?? Date.now() / 1000) * 1000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+  const day = report.date && Math.abs(Date.parse(report.date) - Date.parse(sentDay)) <= 86_400_000 ? report.date : sentDay;
   const response = await fetchFn(`${saldo.url}/api/saldo-reports`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${saldo.token}` },

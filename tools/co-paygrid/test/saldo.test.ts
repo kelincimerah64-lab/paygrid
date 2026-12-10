@@ -24,6 +24,7 @@ test('amounts with comma or dot thousands, and with decimals, become whole rupia
 test('a balance report gives its time and one amount per account, whatever the bullets and spacing', () => {
   assert.deepEqual(parseBalanceReport(REPORT), {
     time: '14:14',
+    date: null,
     lines: [
       { account: 'Nobu E-wallet', amount: 4665659 },
       { account: 'Nobu OVB (Bi-Fast & RTOL)', amount: 151609939 },
@@ -42,7 +43,7 @@ test('other chat is not a report: no header, or a header without amounts', () =>
   assert.equal(parseBalanceReport('Berikut update saldo saat ini pukul 14.14: belum ada'), null);
   assert.equal(parseBalanceReport('halo semua'), null);
   // A typo in the header, and a different set of accounts, still read.
-  assert.deepEqual(parseBalanceReport('Berikut update saldo saat ini puku 9.05:\n*TGP* :Rp 23.238.527'), { time: '09:05', lines: [{ account: 'TGP', amount: 23238527 }], services: [], remarks: '', pic: '' });
+  assert.deepEqual(parseBalanceReport('Berikut update saldo saat ini puku 9.05:\n*TGP* :Rp 23.238.527'), { time: '09:05', date: null, lines: [{ account: 'TGP', amount: 23238527 }], services: [], remarks: '', pic: '' });
 });
 
 test('the "Daily Balance & Service Monitoring" format reads balances, service status, remarks and the PIC', () => {
@@ -70,6 +71,7 @@ PIC CS:
 [Resa Wijaya]`;
   assert.deepEqual(parseBalanceReport(daily), {
     time: '12:05',
+    date: '2026-12-10',
     lines: [
       { account: 'Nobu E-wallet', amount: 4243009 },
       { account: 'Nobu OVB (BI-FAST & RTOL)', amount: 30767986 },
@@ -108,6 +110,7 @@ PIC CS: @CS INA Gordon
 CS - Naela`;
   assert.deepEqual(parseBalanceReport(official), {
     time: '20:05',
+    date: '2026-12-09',
     lines: [
       { account: 'Nobu E-wallet', amount: 4833581748 },
       { account: 'Nobu OVB (BI-FAST & RTOL)', amount: 44819658881 },
@@ -118,6 +121,17 @@ CS - Naela`;
     remarks: '',
     pic: '@CS INA Gordon / CS - Naela',
   });
+});
+
+test('as WhatsApp really delivers it: invisible word joiners (U+2060) around the spaces change nothing', () => {
+  const joined = 'DAILY BALANCE & SERVICE MONITORING\n\n*Update Pukul: 16.20\n*Tanggal:10/12/2026\n\n1.\u2060 \u2060Balance Monitoring\n•\u2060  \u2060Nobu E-wallet:Rp 1.000.000\n•\u2060  \u2060Durpay:IDR 2.000.000\n\n1.\u2060 \u2060Service Status Monitoring\n\n•\u2060  \u2060WD Jalur INA: [AMAN]\n•\u2060  \u2060QRIS Inacash: [AMAN ]\n\n1.\u2060 \u2060Remarks / Notes\n•\u2060  \u2060-\n\nPIC CS: @271154891739329\nCS - Naela';
+  const report = parseBalanceReport(joined)!;
+
+  assert.deepEqual(report.lines.map((line) => line.account), ['Nobu E-wallet', 'Durpay']);
+  assert.deepEqual(report.services, [{ name: 'WD Jalur INA', status: 'AMAN' }, { name: 'QRIS Inacash', status: 'AMAN' }]);
+  assert.equal(report.remarks, '');
+  assert.equal(report.pic, '@271154891739329 / CS - Naela');
+  assert.equal(report.date, '2026-12-10');
 });
 
 test('a report is posted to PayGrid with the day it was sent, the time written in it, and who sent it', async () => {
@@ -136,6 +150,20 @@ test('a report is posted to PayGrid with the day it was sent, the time written i
   assert.equal(calls[0].body.reported_at, '2026-12-09T14:14:00+07:00');
   assert.equal(calls[0].body.reporter_name, 'Michael Learns');
   assert.equal(calls[0].body.message_id, 'false_120@g.us_ABC_1@lid');
+});
+
+test('the "Tanggal" in the report is the date, unless it is more than a day from when it was sent', async () => {
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init: { body: string }) => {
+    sent.push(JSON.parse(init.body).reported_at);
+    return new Response('{}');
+  }) as unknown as typeof fetch;
+  const saldo = { groupIds: ['120@g.us'], url: 'https://pay.test', token: 't' };
+  const withDate = (date: string) => message(`Update Pukul: 23.55\nTanggal: ${date}\n•  TGP: Rp 1.000`);
+
+  // Sent on 9 Dec (Jakarta): the 9th and the 10th are taken as written, a typo year or a 13th month fall back to the sent day.
+  for (const date of ['09/12/2026', '10/12/2026', '09/12/2025', '09/13/2026', '31/02/2026']) await recordBalance(withDate(date), saldo, fetchFn);
+  assert.deepEqual(sent, ['2026-12-09T23:55:00+07:00', '2026-12-10T23:55:00+07:00', '2026-12-09T23:55:00+07:00', '2026-12-09T23:55:00+07:00', '2026-12-09T23:55:00+07:00']);
 });
 
 test('a refusal from PayGrid is an error, so it is logged and not mistaken for success', async () => {

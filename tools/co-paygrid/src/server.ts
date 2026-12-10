@@ -11,6 +11,7 @@ import { investigateLlm } from './llm.ts';
 import { RequestStore } from './requests.ts';
 import { recordBalance } from './saldo.ts';
 import { chatPoller, wahaClient } from './waha.ts';
+import { webhookServer } from './webhook.ts';
 import { addressedToBot, stripMentions, type DownloadedImage, type IncomingMessage } from './whatsapp.ts';
 
 const POLL_MS = 4_000;
@@ -137,6 +138,11 @@ const poll = chatPoller(waha, allowed, (message) => {
   }
   if (addressedToBot(message, botIds)) jobs(() => answer(message));
 });
+
+if (config.webhook) {
+  webhookServer({ ...config.webhook, session: config.waha.session, deliver: poll.deliver });
+  console.log(`[webhook] listening on 127.0.0.1:${config.webhook.port}`);
+}
 
 /** Waits for a WORKING session, then finds the chat id of every member. */
 async function connect(): Promise<void> {
