@@ -26,7 +26,7 @@
                 <tr>
                     <th>DATE</th>
                     <th>Update Time</th>
-                    <th>USERNAME WA</th>
+                    <th>USERNAME</th>
                     @if($tab === 'saldo')
                         @foreach($headers as $head)<th style="text-align:right">{{ $head[0] }}@if($head[1])<br><span style="font-weight:500">{{ $head[1] }}</span>@endif</th>@endforeach
                     @else
@@ -41,7 +41,7 @@
                     <tr>
                         <td data-label="DATE">{{ $first->reported_at->timezone('Asia/Jakarta')->format('d/m/Y') }}</td>
                         <td data-label="Update Time">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
-                        <td data-label="Username WA">{{ $csNames[$first->reporter_phone] ?? ($first->reporter_name ?: '-') }}</td>
+                        <td data-label="Username">{{ $csNames[$first->reporter_phone] ?? '' }}</td>
                         @if($tab === 'saldo')
                         @foreach($accounts as $account)
                             @php($line = $lines->firstWhere('account', $account))

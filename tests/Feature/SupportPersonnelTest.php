@@ -124,18 +124,23 @@ class SupportPersonnelTest extends TestCase
 
     public function test_the_balance_report_shows_the_cs_name_from_the_list_and_the_headers_koh_michael_asked_for(): void
     {
-        $this->person(['name' => 'Naela (daftar CS)', 'phone' => '6281952023038']);
+        $this->person(['name' => 'Naela Lengkap', 'callsign' => 'Naela (callsign)', 'phone' => '6281952023038']);
+        $this->person(['name' => 'Tanpa Callsign', 'phone' => '6288888888888']);
         foreach (['Durpay' => 11012166574, 'TGP' => 47875324799, 'Nobu E-wallet' => 3945568517, 'Kitatrust' => 21588257525] as $account => $amount) {
             BalanceReportLine::query()->create(['message_id' => 'm1', 'account' => $account, 'amount' => $amount, 'reported_at' => '2026-12-10 09:20:00', 'reporter_name' => 'CS INA - Naela', 'reporter_phone' => '6281952023038']);
         }
+        BalanceReportLine::query()->create(['message_id' => 'm3', 'account' => 'TGP', 'amount' => 2, 'reported_at' => '2026-12-10 11:20:00', 'reporter_name' => 'WA Nama', 'reporter_phone' => '6288888888888']);
         BalanceReportLine::query()->create(['message_id' => 'm2', 'account' => 'TGP', 'amount' => 1, 'reported_at' => '2026-12-10 10:20:00', 'reporter_name' => 'Orang Lain', 'reporter_phone' => '6289999999999']);
 
         $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']))
             ->assertOk()
             ->assertSee('Daily Balance Report')
-            ->assertSee('Naela (daftar CS)')
+            ->assertSee('Naela (callsign)')
+            ->assertDontSee('Naela Lengkap')
+            ->assertDontSee('Tanpa Callsign')
+            ->assertDontSee('WA Nama')
             ->assertDontSee('CS INA - Naela')
-            ->assertSee('Orang Lain')
+            ->assertDontSee('Orang Lain')
             ->assertSee('DurianPay')
             ->assertSee('Trust GlobalPay')
             ->assertSee('E-Wallet')

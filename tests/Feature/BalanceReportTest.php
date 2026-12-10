@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\BalanceReport;
 use App\Models\BalanceReportLine;
+use App\Models\BotPersonnel;
 use App\Models\User;
 use App\Services\BotTele\CsShiftFlow;
 use Carbon\CarbonImmutable;
@@ -86,6 +87,7 @@ class BalanceReportTest extends TestCase
 
     public function test_the_page_shows_a_table_of_the_chosen_day_with_report_time_and_reporter(): void
     {
+        BotPersonnel::query()->create(['name' => 'Nama Lengkap', 'callsign' => 'Michael Learns', 'department' => 'cs', 'phone' => '14846387918']);
         BalanceReportLine::query()->create(['message_id' => 'a', 'account' => 'Nobu E-wallet', 'amount' => 4665659, 'reported_at' => '2026-12-09 14:14:00', 'reporter_name' => 'Michael Learns', 'reporter_phone' => '14846387918']);
         BalanceReportLine::query()->create(['message_id' => 'b', 'account' => 'Durpay', 'amount' => 70608, 'reported_at' => '2026-12-08 09:00:00']);
         $this->actingAs($this->csPusat());
@@ -106,8 +108,10 @@ class BalanceReportTest extends TestCase
     {
         $this->actingAs($this->csPusat());
         $at = fn (string $time) => CarbonImmutable::parse("2026-12-09 {$time}", 'Asia/Jakarta')->timezone(config('app.timezone'))->format('Y-m-d H:i:s');
-        BalanceReportLine::query()->create(['message_id' => 'early', 'account' => 'Durpay', 'amount' => 1, 'reported_at' => $at('08:05'), 'reporter_name' => 'Pagi']);
-        BalanceReportLine::query()->create(['message_id' => 'late', 'account' => 'Durpay', 'amount' => 2, 'reported_at' => $at('18:40'), 'reporter_name' => 'Malam']);
+        BalanceReportLine::query()->create(['message_id' => 'early', 'account' => 'Durpay', 'amount' => 1, 'reported_at' => $at('08:05'), 'reporter_phone' => '6281', 'reporter_name' => 'WA Pagi']);
+        BalanceReportLine::query()->create(['message_id' => 'late', 'account' => 'Durpay', 'amount' => 2, 'reported_at' => $at('18:40'), 'reporter_phone' => '6282', 'reporter_name' => 'WA Malam']);
+        BotPersonnel::query()->create(['name' => 'Pagi Lengkap', 'callsign' => 'Pagi', 'department' => 'cs', 'phone' => '6281']);
+        BotPersonnel::query()->create(['name' => 'Malam Lengkap', 'callsign' => 'Malam', 'department' => 'cs', 'phone' => '6282']);
 
         $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))->assertSeeInOrder(['Malam', 'Pagi'])->assertSee('text-align:right', false);
     }

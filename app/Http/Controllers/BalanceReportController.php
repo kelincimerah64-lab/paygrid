@@ -47,8 +47,8 @@ class BalanceReportController extends Controller
         return view('paygrid.cs-pusat-saldo', [
             // Header of each account column, as Koh Michael wants it: the short name, and under it the full name.
             'headers' => $accounts->map(fn (string $account): array => self::ACCOUNT_HEADERS[mb_strtolower($account)] ?? [mb_strtoupper($account), null]),
-            // A reporter who is on the CS list shows by the name there, not by the name on their WhatsApp.
-            'csNames' => BotPersonnel::query()->whereIn('phone', $lines->pluck('reporter_phone')->filter()->unique())->pluck('name', 'phone'),
+            // The username is the callsign in the CS list, found by the reporter's number. Koh Michael: blank when it is not there, so the team sees the list is incomplete.
+            'csNames' => BotPersonnel::query()->whereIn('phone', $lines->pluck('reporter_phone')->filter()->unique())->whereNotNull('callsign')->where('callsign', '!=', '')->pluck('callsign', 'phone'),
             'serviceLabels' => self::SERVICE_LABELS,
             'roleLabel' => 'CS Pusat',
             'menus' => app(MenuBuilder::class)->centerSupport($request->user()),
