@@ -31,6 +31,9 @@ test('a balance report gives its time and one amount per account, whatever the b
       { account: 'Artageto', amount: 13756680 },
       { account: 'Magneto HG-Amin', amount: 9440199 },
     ],
+    services: [],
+    remarks: '',
+    pic: '',
   });
 });
 
@@ -39,7 +42,45 @@ test('other chat is not a report: no header, or a header without amounts', () =>
   assert.equal(parseBalanceReport('Berikut update saldo saat ini pukul 14.14: belum ada'), null);
   assert.equal(parseBalanceReport('halo semua'), null);
   // A typo in the header, and a different set of accounts, still read.
-  assert.deepEqual(parseBalanceReport('Berikut update saldo saat ini puku 9.05:\n*TGP* :Rp 23.238.527'), { time: '09:05', lines: [{ account: 'TGP', amount: 23238527 }] });
+  assert.deepEqual(parseBalanceReport('Berikut update saldo saat ini puku 9.05:\n*TGP* :Rp 23.238.527'), { time: '09:05', lines: [{ account: 'TGP', amount: 23238527 }], services: [], remarks: '', pic: '' });
+});
+
+test('the "Daily Balance & Service Monitoring" format reads balances, service status, remarks and the PIC', () => {
+  const daily = `DAILY BALANCE & SERVICE MONITORING
+
+Update Pukul: [12:05 WIB]
+Tanggal: [10/12/2026]
+
+1. Balance Monitoring
+•  Nobu E-wallet: Rp 4.243.009.
+•  Nobu OVB (BI-FAST & RTOL): Rp 30.767.986.
+•  Magneto HG-Amin: Rp 8.305.947.3
+•  Kitatrust: Rp5.260.984.
+
+2. Service Status Monitoring
+
+•  WD Jalur INA: AMAN
+•  QRIS Nobu: AMAN
+
+3. Remarks / Notes**
+
+- Layanan disbursement ke rekening **OVO mengalami gangguan** akibat   kendala dari pihak bank.
+
+PIC CS:
+[Resa Wijaya]`;
+  assert.deepEqual(parseBalanceReport(daily), {
+    time: '12:05',
+    lines: [
+      { account: 'Nobu E-wallet', amount: 4243009 },
+      { account: 'Nobu OVB (BI-FAST & RTOL)', amount: 30767986 },
+      { account: 'Magneto HG-Amin', amount: 8305947 },
+      { account: 'Kitatrust', amount: 5260984 },
+    ],
+    services: [{ name: 'WD Jalur INA', status: 'AMAN' }, { name: 'QRIS Nobu', status: 'AMAN' }],
+    remarks: 'Layanan disbursement ke rekening OVO mengalami gangguan akibat kendala dari pihak bank.',
+    pic: 'Resa Wijaya',
+  });
+  assert.equal(parseBalanceReport('Update Pukul: [10:05 WIB]\n•  TGP: Rp 1.000\nPIC CS: [Resa Wijaya]')?.pic, 'Resa Wijaya');
 });
 
 test('a report is posted to PayGrid with the day it was sent, the time written in it, and who sent it', async () => {
