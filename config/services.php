@@ -53,6 +53,8 @@ return [
     'co_webhook' => [
         'hmac_key' => env('CO_WEBHOOK_HMAC_KEY'),
         'forward_to' => env('CO_WEBHOOK_FORWARD_TO', 'http://127.0.0.1:8787/webhook'),
+        // The group whose messages are kept in storage/logs/waha-group-*.log (PayGrid Automation).
+        'keep_chat' => env('CO_WEBHOOK_KEEP_CHAT', '120363428088499482@g.us'),
     ],
 
     'telegram_bot' => [

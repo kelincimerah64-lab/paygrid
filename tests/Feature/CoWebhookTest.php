@@ -33,6 +33,22 @@ class CoWebhookTest extends TestCase
             && $request->header('X-Webhook-Hmac') === [$signature]);
     }
 
+    public function test_the_messages_of_the_group_are_kept_and_others_are_not(): void
+    {
+        config(['services.co_webhook.hmac_key' => 'k', 'services.co_webhook.keep_chat' => '120@g.us']);
+        Http::fake(['127.0.0.1:8787/*' => Http::response('ok')]);
+        $file = storage_path('logs/waha-group-'.date('Y-m-d').'.log');
+        @unlink($file);
+
+        $other = '{"event":"message","payload":{"from":"999@g.us","body":"jangan simpan"}}';
+        $this->call('POST', '/api/co-webhook', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_HMAC' => hash_hmac('sha512', $other, 'k')], $other)->assertOk();
+        $this->assertFileDoesNotExist($file);
+
+        $this->send(hash_hmac('sha512', self::BODY, 'k'))->assertOk();
+        $this->assertStringContainsString('update saldo', (string) file_get_contents($file));
+        @unlink($file);
+    }
+
     public function test_a_wrong_or_missing_signature_and_a_blank_key_pass_nothing_on(): void
     {
         Http::fake();

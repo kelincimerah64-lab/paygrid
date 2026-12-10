@@ -27,6 +27,8 @@
     .pp-cs { background: #fde8e8; color: #b42318; } .pp-tech { background: #e0ecff; color: #1d4ed8; }
     .pp-s1 { background: #dcfce7; color: #166534; } .pp-s2 { background: #fef3c7; color: #92400e; } .pp-s3 { background: #dbeafe; color: #1e40af; } .pp-off { background: #eee; color: #555; }
     .pp-on { background: #dcfce7; color: #166534; } .pp-inactive { background: #eee; color: #555; }
+    .pp-error { border: 1px solid #f5c2c0; background: #fdecec; color: #b42318; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+    .pp-error ul { margin: 4px 0 0; padding-left: 18px; }
     .pp-form { display: grid; gap: 10px; padding: 16px; }
     .pp-form label { display: grid; gap: 4px; font-size: 12px; }
     .pp-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -117,6 +119,7 @@
         @if($showForm)
             <form method="post" class="pp-form" action="{{ $selected ? route('center-support.personnel.update', $selected) : route('center-support.personnel.store') }}">
                 @csrf
+                @if($errors->any())<div class="pp-error">Belum tersimpan:<ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
                 <label>Nama lengkap<input name="name" required maxlength="100" value="{{ $value('name') }}"></label>
                 <div class="two">
                     <label>Callsign<input name="callsign" maxlength="50" value="{{ $value('callsign') }}"></label>

@@ -67,6 +67,20 @@ class SupportPersonnelTest extends TestCase
         $this->assertSame(1, BotPersonnel::query()->count());
     }
 
+    public function test_a_refused_edit_says_why_inside_the_form_and_keeps_what_was_typed(): void
+    {
+        $this->actingAs($this->csPusat());
+        $this->person(['name' => 'Rizal', 'phone' => '6281952023038']);
+        $naela = $this->person(['name' => 'Naela Wijaya']);
+
+        $this->followingRedirects()->from(route('center-support.personnel', ['person' => $naela->id]))
+            ->post(route('center-support.personnel.update', $naela), ['name' => 'Naela Wijaya', 'callsign' => 'Naela W', 'department' => 'cs', 'status' => 'active', 'phone' => '081952023038'])
+            ->assertSee('Belum tersimpan', false)
+            ->assertSee('Nomor WhatsApp ini sudah terdaftar di orang lain.')
+            ->assertSee('value="Naela W"', false);
+        $this->assertNull($naela->fresh()->phone);
+    }
+
     public function test_only_cs_pusat_can_open_it(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'cs', 'is_active' => true]));
