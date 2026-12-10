@@ -29,7 +29,7 @@
                     <th>USERNAME WA</th>
                     <th>NO. TELEPON</th>
                     @if($tab === 'saldo')
-                        @foreach($headers as $head)<th>{{ $head[0] }}@if($head[1])<br><span style="font-weight:500">{{ $head[1] }}</span>@endif</th>@endforeach
+                        @foreach($headers as $head)<th style="text-align:right">{{ $head[0] }}@if($head[1])<br><span style="font-weight:500">{{ $head[1] }}</span>@endif</th>@endforeach
                     @else
                         <th>Status Layanan</th>
                         <th>Catatan</th>
@@ -48,11 +48,11 @@
                         @if($tab === 'saldo')
                         @foreach($accounts as $account)
                             @php($line = $lines->firstWhere('account', $account))
-                            <td data-label="{{ $headers[$loop->index][0] }} {{ $headers[$loop->index][1] }}">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
+                            <td data-label="{{ $headers[$loop->index][0] }} {{ $headers[$loop->index][1] }}" style="text-align:right">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
                         @endforeach
                         @else
                         @php($detail = $details->get($first->message_id))
-                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<div style="display:flex; justify-content:space-between; align-items:center; gap:18px; min-width:230px; padding:2px 0"><span>{{ $service['name'] }}</span><span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['status'] }}</span></div>@empty - @endforelse</td>
+                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<div style="display:flex; justify-content:space-between; align-items:center; gap:18px; min-width:230px; padding:2px 0"><span>{{ $serviceLabels[mb_strtolower(trim($service['name']))] ?? $service['name'] }}</span><span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['status'] }}</span></div>@empty - @endforelse</td>
                         <td data-label="Catatan">{{ $detail?->remarks ?: '-' }}</td>
                         <td data-label="PIC CS">{{ trim(preg_replace('/@[0-9]{6,}/', '', (string) $detail?->pic), " /,-") ?: '-' }}</td>
                         @endif

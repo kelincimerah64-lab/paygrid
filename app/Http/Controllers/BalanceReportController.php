@@ -15,11 +15,20 @@ class BalanceReportController extends Controller
 {
     /** account name as the CS writes it (lower case) => [short name, full name]. Other accounts show their own name in capitals. */
     private const ACCOUNT_HEADERS = [
-        'nobu e-wallet' => ['NOBU', 'E-Wallet'],
-        'nobu ovb (bi-fast & rtol)' => ['NOBU', 'BI-Fast & RTOL'],
-        'durpay' => ['DURPAY', 'DurianPay'],
+        'nobu e-wallet' => ['E-Wallet', null],
+        'nobu ovb (bi-fast & rtol)' => ['BI-Fast & RTOL', null],
+        'durpay' => ['DurianPay', null],
         'magneto hg-amin' => ['MAGNETO', null],
         'tgp' => ['TGP', 'Trust GlobalPay'],
+    ];
+
+    // Names of the services as Koh Michael wants them shown; the stored text stays as the CS wrote it.
+    private const SERVICE_LABELS = [
+        'wd jalur ina' => 'WD INA',
+        'wd jalur durpay' => 'WD DurianPay',
+        'qris inacash' => 'QRIS INA',
+        'qris billway' => 'QRIS BILL',
+        'qris nobu' => 'QRIS NOBU',
     ];
 
     public function index(Request $request): View
@@ -40,6 +49,7 @@ class BalanceReportController extends Controller
             'headers' => $accounts->map(fn (string $account): array => self::ACCOUNT_HEADERS[mb_strtolower($account)] ?? [mb_strtoupper($account), null]),
             // A reporter who is on the CS list shows by the name there, not by the name on their WhatsApp.
             'csNames' => BotPersonnel::query()->whereIn('phone', $lines->pluck('reporter_phone')->filter()->unique())->pluck('name', 'phone'),
+            'serviceLabels' => self::SERVICE_LABELS,
             'roleLabel' => 'CS Pusat',
             'menus' => app(MenuBuilder::class)->centerSupport($request->user()),
             'active' => 'balance-report',

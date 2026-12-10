@@ -62,7 +62,7 @@ class BalanceReportTest extends TestCase
     {
         config(['services.saldo_reports.token' => 'co-secret']);
         $at = CarbonImmutable::parse('2026-12-10 12:05:00', 'Asia/Jakarta')->toIso8601String();
-        $payload = $this->report(['reported_at' => $at, 'services' => [['name' => 'WD Jalur INA', 'status' => 'AMAN']], 'remarks' => 'OVO gangguan', 'pic' => 'Resa Wijaya @27115489173932']);
+        $payload = $this->report(['reported_at' => $at, 'services' => [['name' => 'WD Jalur Durpay', 'status' => 'AMAN']], 'remarks' => 'OVO gangguan', 'pic' => 'Resa Wijaya @27115489173932']);
 
         $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $payload)->assertOk();
         // Sent again with an edit: still one row, with the new text.
@@ -71,10 +71,10 @@ class BalanceReportTest extends TestCase
 
         $this->assertSame(2, BalanceReport::query()->count());
         $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']))
-            ->assertOk()->assertDontSee('WD Jalur INA');
+            ->assertOk()->assertDontSee('WD DurianPay');
         // Service status, notes and PIC sit in the second tab; a raw WhatsApp tag id is hidden.
         $this->get(route('center-support.balance-report', ['date' => '2026-12-10', 'tab' => 'status']))
-            ->assertOk()->assertSeeInOrder(['WD Jalur INA', 'AMAN'])->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
+            ->assertOk()->assertSeeInOrder(['WD DurianPay', 'AMAN'])->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
     }
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void
@@ -109,7 +109,7 @@ class BalanceReportTest extends TestCase
         BalanceReportLine::query()->create(['message_id' => 'early', 'account' => 'Durpay', 'amount' => 1, 'reported_at' => $at('08:05'), 'reporter_name' => 'Pagi']);
         BalanceReportLine::query()->create(['message_id' => 'late', 'account' => 'Durpay', 'amount' => 2, 'reported_at' => $at('18:40'), 'reporter_name' => 'Malam']);
 
-        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))->assertSeeInOrder(['Malam', 'Pagi']);
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))->assertSeeInOrder(['Malam', 'Pagi'])->assertSee('text-align:right', false);
     }
 
     public function test_other_roles_cannot_open_it(): void
