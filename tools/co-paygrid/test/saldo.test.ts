@@ -83,6 +83,43 @@ PIC CS:
   assert.equal(parseBalanceReport('Update Pukul: [10:05 WIB]\n•  TGP: Rp 1.000\nPIC CS: [Resa Wijaya]')?.pic, 'Resa Wijaya');
 });
 
+test('the official format: same "1." on every heading, [AMAN ] brackets, an empty remark and two CS under PIC', () => {
+  const official = `@Farrel di ikut format ini
+DAILY BALANCE & SERVICE MONITORING
+
+*Update Pukul: 20.05
+*Tanggal:09/12/2026
+
+1. Balance Monitoring
+•  Nobu E-wallet:Rp 4.833.581.748
+•  Nobu OVB (BI-FAST & RTOL):Rp 44.819.658.881
+•  Durpay:IDR 97.920.305.129
+•  Kitatrust:Rp 36.590.498.192
+
+1. Service Status Monitoring
+
+•  WD Jalur INA: [AMAN]
+•  QRIS Inacash: [AMAN ]
+
+1. Remarks / Notes
+•  -
+
+PIC CS: @CS INA Gordon
+CS - Naela`;
+  assert.deepEqual(parseBalanceReport(official), {
+    time: '20:05',
+    lines: [
+      { account: 'Nobu E-wallet', amount: 4833581748 },
+      { account: 'Nobu OVB (BI-FAST & RTOL)', amount: 44819658881 },
+      { account: 'Durpay', amount: 97920305129 },
+      { account: 'Kitatrust', amount: 36590498192 },
+    ],
+    services: [{ name: 'WD Jalur INA', status: 'AMAN' }, { name: 'QRIS Inacash', status: 'AMAN' }],
+    remarks: '',
+    pic: '@CS INA Gordon / CS - Naela',
+  });
+});
+
 test('a report is posted to PayGrid with the day it was sent, the time written in it, and who sent it', async () => {
   const calls: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
   const fetchFn = (async (url: string, init: { headers: Record<string, string>; body: string }) => {

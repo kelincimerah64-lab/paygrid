@@ -27,7 +27,8 @@ export function parseAmount(raw: string): number {
 export function parseBalanceReport(text: string): BalanceReport | null {
   // WhatsApp bold (*...*) is dropped. The time is the first hh.mm on the "update saldo" (or "Update Pukul: [12:05 WIB]") line, so a typo in "pukul" does not matter.
   const rows = text.replace(/\*/g, '').split('\n');
-  const header = rows.find((row) => /update\s+(saldo|pukul)/i.test(row))?.match(/(\d{1,2})[.:](\d{2})/);
+  const headerRow = rows.find((row) => /update\s+(saldo|pukul)/i.test(row));
+  const header = headerRow?.match(/(\d{1,2})[.:](\d{2})/);
   if (!header) return null;
 
   const lines = new Map<string, number>();
@@ -37,16 +38,22 @@ export function parseBalanceReport(text: string): BalanceReport | null {
   let section = '';
   rows.forEach((row, i) => {
     const found = row.match(/^[\s•·*\-–—]*(.+?)\s*:\s*(?:Rp\.?|IDR)?\s*(\d[\d.,]*)\s*$/i);
-    if (found) lines.set(found[1].trim(), parseAmount(found[2]));
+    // "Update Pukul: 20.05" looks like an account with an amount, so the header row is never read as one.
+    if (found && row !== headerRow) lines.set(found[1].trim(), parseAmount(found[2]));
 
     // "1. Balance Monitoring", "2. Service Status Monitoring", "3. Remarks / Notes" start a section; "PIC CS: [name]" ends the last one.
     if (/^\s*\d+\.\s/.test(row)) section = /service/i.test(row) ? 'service' : /remark|note/i.test(row) ? 'notes' : '';
     else if (/PIC\s*CS/i.test(row)) {
-      pic = (row.split(':')[1]?.trim() || rows.slice(i + 1).find((r) => r.trim())?.trim() || '').replace(/[[\]]/g, '').trim();
+      // The name is after the colon or on the next line; lines right below it (a second CS) belong to it, up to a blank line.
+      const inline = row.split(':').slice(1).join(':').trim();
+      const after = rows.slice(i + 1);
+      const block = after.slice(inline ? 0 : Math.max(0, after.findIndex((r) => r.trim())));
+      const end = block.findIndex((r) => !r.trim());
+      pic = [inline, ...(end < 0 ? block : block.slice(0, end))].map((n) => n.replace(/[[\]]/g, '').trim()).filter(Boolean).join(' / ');
       section = '';
     } else if (section === 'service') {
       const service = row.match(/^[\s•·\-–—]*(.+?)\s*:\s*(\S.*?)\s*$/);
-      if (service) services.push({ name: service[1].trim(), status: service[2].trim() });
+      if (service) services.push({ name: service[1].trim(), status: service[2].replace(/[[\]]/g, '').trim() });
     } else if (section === 'notes') {
       const note = row.replace(/^[\s•·\-–—]+/, '').replace(/\s+/g, ' ').trim();
       if (note) notes.push(note);
