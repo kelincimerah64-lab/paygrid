@@ -74,7 +74,7 @@ class BalanceReportTest extends TestCase
             ->assertOk()->assertDontSee('WD DurianPay');
         // Service status, notes and PIC sit in the second tab; a raw WhatsApp tag id is hidden.
         $this->get(route('center-support.balance-report', ['date' => '2026-12-10', 'tab' => 'status']))
-            ->assertOk()->assertSeeInOrder(['WD DurianPay', 'AMAN'])->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
+            ->assertOk()->assertSeeInOrder(['WD DurianPay', 'AMAN'])->assertSee('OVO normal')->assertDontSee('PIC CS')->assertDontSee('27115489173932');
     }
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void

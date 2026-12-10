@@ -27,13 +27,11 @@
                     <th>DATE</th>
                     <th>Update Time</th>
                     <th>USERNAME WA</th>
-                    <th>NO. TELEPON</th>
                     @if($tab === 'saldo')
                         @foreach($headers as $head)<th style="text-align:right">{{ $head[0] }}@if($head[1])<br><span style="font-weight:500">{{ $head[1] }}</span>@endif</th>@endforeach
                     @else
                         <th>Status Layanan</th>
                         <th>Catatan</th>
-                        <th>PIC CS</th>
                     @endif
                 </tr>
             </thead>
@@ -44,7 +42,6 @@
                         <td data-label="DATE">{{ $first->reported_at->timezone('Asia/Jakarta')->format('d/m/Y') }}</td>
                         <td data-label="Update Time">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
                         <td data-label="Username WA">{{ $csNames[$first->reporter_phone] ?? ($first->reporter_name ?: '-') }}</td>
-                        <td data-label="No. Telepon">{{ $first->reporter_phone ?: '-' }}</td>
                         @if($tab === 'saldo')
                         @foreach($accounts as $account)
                             @php($line = $lines->firstWhere('account', $account))
@@ -54,11 +51,10 @@
                         @php($detail = $details->get($first->message_id))
                         <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<div style="display:flex; justify-content:space-between; align-items:center; gap:18px; min-width:230px; padding:2px 0"><span>{{ $serviceLabels[mb_strtolower(trim($service['name']))] ?? $service['name'] }}</span><span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['status'] }}</span></div>@empty - @endforelse</td>
                         <td data-label="Catatan">{{ $detail?->remarks ?: '-' }}</td>
-                        <td data-label="PIC CS">{{ trim(preg_replace('/@[0-9]{6,}/', '', (string) $detail?->pic), " /,-") ?: '-' }}</td>
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $tab === 'saldo' ? $accounts->count() + 4 : 6 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
+                    <tr><td colspan="{{ $tab === 'saldo' ? $accounts->count() + 3 : 4 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>
