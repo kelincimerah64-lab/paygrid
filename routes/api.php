@@ -22,6 +22,7 @@ Route::post('/telegram/activate', [TelegramBotController::class, 'activate']);
 Route::post('/telegram/absen', [TelegramBotController::class, 'absen']);
 
 Route::post('/saldo-reports', [BalanceReportController::class, 'store']);
+Route::post('/co-webhook', \App\Http\Controllers\Api\CoWebhookController::class);
 
 Route::post('/bottele/webhook', BotTeleWebhookController::class)->name('bottele.webhook');
 Route::post('/bottele/webhooks/waha-incoming', BotTeleWahaWebhookController::class)->name('bottele.waha-webhook');

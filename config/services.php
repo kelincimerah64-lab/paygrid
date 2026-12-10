@@ -49,6 +49,12 @@ return [
         'token' => env('SALDO_REPORT_TOKEN'),
     ],
 
+    // WAHA's message events for Co PayGrid arrive here, signed with this key, and are passed on to Co PayGrid's own port.
+    'co_webhook' => [
+        'hmac_key' => env('CO_WEBHOOK_HMAC_KEY'),
+        'forward_to' => env('CO_WEBHOOK_FORWARD_TO', 'http://127.0.0.1:8787/webhook'),
+    ],
+
     'telegram_bot' => [
         'callback_token' => env('TELEGRAM_BOT_CALLBACK_TOKEN'),
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),

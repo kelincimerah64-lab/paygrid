@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\BalanceReport;
 use App\Models\BalanceReportLine;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,9 @@ class BalanceReportController extends Controller
             'remarks' => ['nullable', 'string', 'max:2000'],
             'pic' => ['nullable', 'string', 'max:255'],
         ]);
+
+        // "16:20+07:00" is stored as the app's own time (UTC), or Eloquent would keep the 16:20 and drop the offset.
+        $data['reported_at'] = CarbonImmutable::parse($data['reported_at'])->setTimezone(config('app.timezone'));
 
         // The same message sent twice (the bot retries) only updates its rows.
         foreach ($data['lines'] as $line) {

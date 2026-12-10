@@ -46,6 +46,18 @@ class BalanceReportTest extends TestCase
         $this->assertSame(99, BalanceReportLine::query()->where('account', 'Durpay')->value('amount'));
     }
 
+    public function test_the_time_written_in_the_report_is_the_time_the_page_shows(): void
+    {
+        config(['services.saldo_reports.token' => 'co-secret']);
+
+        // Sent as Jakarta time, the way Co PayGrid sends it: the page must show 16:20, not 16:20 plus seven hours.
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $this->report(['reported_at' => '2026-12-10T16:20:00+07:00']))->assertOk();
+
+        $page = $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']));
+        $page->assertOk()->assertSee('10/12/2026')->assertSee('16:20')->assertDontSee('23:20');
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))->assertDontSee('16:20');
+    }
+
     public function test_service_status_remarks_and_pic_are_stored_and_shown_on_the_page(): void
     {
         config(['services.saldo_reports.token' => 'co-secret']);

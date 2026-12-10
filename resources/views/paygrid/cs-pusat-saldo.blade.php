@@ -19,7 +19,8 @@
         <table class="table qris-table">
             <thead>
                 <tr>
-                    <th>Jam</th>
+                    <th>DATE</th>
+                    <th>Update Time</th>
                     <th>Username WA</th>
                     <th>No. Telepon</th>
                     @foreach($accounts as $account)<th>{{ $account }}</th>@endforeach
@@ -32,7 +33,8 @@
                 @forelse($reports as $lines)
                     @php($first = $lines->first())
                     <tr>
-                        <td data-label="Jam">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
+                        <td data-label="DATE">{{ $first->reported_at->timezone('Asia/Jakarta')->format('d/m/Y') }}</td>
+                        <td data-label="Update Time">{{ $first->reported_at->timezone('Asia/Jakarta')->format('H:i') }}</td>
                         <td data-label="Username WA">{{ $first->reporter_name ?: '-' }}</td>
                         <td data-label="No. Telepon">{{ $first->reporter_phone ?: '-' }}</td>
                         @foreach($accounts as $account)
@@ -45,7 +47,7 @@
                         <td data-label="PIC CS">{{ $detail?->pic ?: '-' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $accounts->count() + 6 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
+                    <tr><td colspan="{{ $accounts->count() + 7 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>
