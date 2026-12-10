@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BalanceReport;
 use App\Models\BalanceReportLine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,11 @@ class BalanceReportController extends Controller
             'lines' => ['required', 'array', 'min:1', 'max:50'],
             'lines.*.account' => ['required', 'string', 'max:100'],
             'lines.*.amount' => ['required', 'integer'],
+            'services' => ['nullable', 'array', 'max:50'],
+            'services.*.name' => ['required', 'string', 'max:100'],
+            'services.*.status' => ['required', 'string', 'max:100'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'pic' => ['nullable', 'string', 'max:255'],
         ]);
 
         // The same message sent twice (the bot retries) only updates its rows.
@@ -32,6 +38,11 @@ class BalanceReportController extends Controller
                 ['amount' => $line['amount'], 'reported_at' => $data['reported_at'], 'reporter_name' => $data['reporter_name'] ?? null, 'reporter_phone' => $data['reporter_phone'] ?? null],
             );
         }
+
+        BalanceReport::query()->updateOrCreate(
+            ['message_id' => $data['message_id']],
+            ['services' => $data['services'] ?? null, 'remarks' => $data['remarks'] ?? null, 'pic' => $data['pic'] ?? null],
+        );
 
         return response()->json(['ok' => true, 'lines' => count($data['lines'])]);
     }

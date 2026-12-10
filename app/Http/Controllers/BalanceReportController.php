@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BalanceReport;
 use App\Models\BalanceReportLine;
 use App\Services\Navigation\MenuBuilder;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,7 @@ class BalanceReportController extends Controller
             'date' => $date->toDateString(),
             'accounts' => $lines->pluck('account')->unique()->values(),
             'reports' => $lines->groupBy('message_id'),
+            'details' => BalanceReport::query()->whereIn('message_id', $lines->pluck('message_id')->unique())->get()->keyBy('message_id'),
         ]);
     }
 }

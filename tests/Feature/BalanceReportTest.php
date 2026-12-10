@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BalanceReport;
 use App\Models\BalanceReportLine;
 use App\Models\User;
 use App\Services\BotTele\CsShiftFlow;
@@ -43,6 +44,22 @@ class BalanceReportTest extends TestCase
 
         $this->assertSame(2, BalanceReportLine::query()->count());
         $this->assertSame(99, BalanceReportLine::query()->where('account', 'Durpay')->value('amount'));
+    }
+
+    public function test_service_status_remarks_and_pic_are_stored_and_shown_on_the_page(): void
+    {
+        config(['services.saldo_reports.token' => 'co-secret']);
+        $at = CarbonImmutable::parse('2026-12-10 12:05:00', 'Asia/Jakarta')->toIso8601String();
+        $payload = $this->report(['reported_at' => $at, 'services' => [['name' => 'WD Jalur INA', 'status' => 'AMAN']], 'remarks' => 'OVO gangguan', 'pic' => 'Resa Wijaya']);
+
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $payload)->assertOk();
+        // Sent again with an edit: still one row, with the new text.
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', array_merge($payload, ['remarks' => 'OVO normal']))->assertOk();
+        $this->withHeader('Authorization', 'Bearer co-secret')->postJson('/api/saldo-reports', $this->report(['message_id' => 'old-format']))->assertOk();
+
+        $this->assertSame(2, BalanceReport::query()->count());
+        $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']))
+            ->assertOk()->assertSee('WD Jalur INA: AMAN')->assertSee('OVO normal')->assertSee('Resa Wijaya');
     }
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void

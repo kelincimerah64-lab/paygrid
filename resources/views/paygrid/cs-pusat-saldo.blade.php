@@ -23,6 +23,9 @@
                     <th>Username WA</th>
                     <th>No. Telepon</th>
                     @foreach($accounts as $account)<th>{{ $account }}</th>@endforeach
+                    <th>Status Layanan</th>
+                    <th>Catatan</th>
+                    <th>PIC CS</th>
                 </tr>
             </thead>
             <tbody>
@@ -36,9 +39,13 @@
                             @php($line = $lines->firstWhere('account', $account))
                             <td data-label="{{ $account }}">{{ $line ? number_format($line->amount, 0, ',', '.') : '-' }}</td>
                         @endforeach
+                        @php($detail = $details->get($first->message_id))
+                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service){{ $service['name'] }}: {{ $service['status'] }}@if(! $loop->last)<br>@endif @empty - @endforelse</td>
+                        <td data-label="Catatan">{{ $detail?->remarks ?: '-' }}</td>
+                        <td data-label="PIC CS">{{ $detail?->pic ?: '-' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $accounts->count() + 3 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
+                    <tr><td colspan="{{ $accounts->count() + 6 }}" class="empty">Belum ada laporan saldo pada tanggal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>
