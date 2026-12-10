@@ -52,9 +52,9 @@
                         @endforeach
                         @else
                         @php($detail = $details->get($first->message_id))
-                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['name'] }}: {{ $service['status'] }}</span>@if(! $loop->last)<br>@endif @empty - @endforelse</td>
+                        <td data-label="Status Layanan">@forelse($detail?->services ?? [] as $service)<div style="display:flex; justify-content:space-between; align-items:center; gap:18px; min-width:230px; padding:2px 0"><span>{{ $service['name'] }}</span><span class="badge {{ strtoupper($service['status']) === 'AMAN' ? 'ok' : 'danger' }}">{{ $service['status'] }}</span></div>@empty - @endforelse</td>
                         <td data-label="Catatan">{{ $detail?->remarks ?: '-' }}</td>
-                        <td data-label="PIC CS">{{ trim(preg_replace('/@[0-9]{6,}/', '', (string) $detail?->pic)) ?: '-' }}</td>
+                        <td data-label="PIC CS">{{ trim(preg_replace('/@[0-9]{6,}/', '', (string) $detail?->pic), " /,-") ?: '-' }}</td>
                         @endif
                     </tr>
                 @empty

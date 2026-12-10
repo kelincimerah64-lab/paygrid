@@ -47,7 +47,8 @@ class BalanceReportController extends Controller
             // Koh Michael: service status, notes and PIC go in a second tab.
             'tab' => $request->query('tab') === 'status' ? 'status' : 'saldo',
             'accounts' => $accounts,
-            'reports' => $lines->groupBy('message_id'),
+            // Newest report first (Koh Michael); the account columns keep the order of the day's first report.
+            'reports' => $lines->groupBy('message_id')->reverse(),
             'details' => BalanceReport::query()->whereIn('message_id', $lines->pluck('message_id')->unique())->get()->keyBy('message_id'),
         ]);
     }

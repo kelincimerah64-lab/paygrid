@@ -109,7 +109,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="pad">{{ $people->fragment('personel')->links() }}</div>
+        <div class="pad">{{ $people->fragment('personel')->links('pagination::simple-tailwind') }}</div>
     </section>
 
     <section class="card qris-panel">

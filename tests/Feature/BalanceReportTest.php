@@ -71,10 +71,10 @@ class BalanceReportTest extends TestCase
 
         $this->assertSame(2, BalanceReport::query()->count());
         $this->actingAs($this->csPusat())->get(route('center-support.balance-report', ['date' => '2026-12-10']))
-            ->assertOk()->assertDontSee('WD Jalur INA: AMAN');
+            ->assertOk()->assertDontSee('WD Jalur INA');
         // Service status, notes and PIC sit in the second tab; a raw WhatsApp tag id is hidden.
         $this->get(route('center-support.balance-report', ['date' => '2026-12-10', 'tab' => 'status']))
-            ->assertOk()->assertSee('WD Jalur INA: AMAN')->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
+            ->assertOk()->assertSeeInOrder(['WD Jalur INA', 'AMAN'])->assertSee('OVO normal')->assertSee('Resa Wijaya')->assertDontSee('27115489173932');
     }
 
     public function test_a_blank_token_in_the_config_lets_nobody_in(): void
@@ -100,6 +100,16 @@ class BalanceReportTest extends TestCase
             ->assertSee('4.665.659')
             ->assertDontSee('Durpay');
         $this->get(route('center-support.tickets'))->assertSee(route('center-support.balance-report'));
+    }
+
+    public function test_the_newest_report_of_the_day_is_on_top(): void
+    {
+        $this->actingAs($this->csPusat());
+        $at = fn (string $time) => CarbonImmutable::parse("2026-12-09 {$time}", 'Asia/Jakarta')->timezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        BalanceReportLine::query()->create(['message_id' => 'early', 'account' => 'Durpay', 'amount' => 1, 'reported_at' => $at('08:05'), 'reporter_name' => 'Pagi']);
+        BalanceReportLine::query()->create(['message_id' => 'late', 'account' => 'Durpay', 'amount' => 2, 'reported_at' => $at('18:40'), 'reporter_name' => 'Malam']);
+
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))->assertSeeInOrder(['Malam', 'Pagi']);
     }
 
     public function test_other_roles_cannot_open_it(): void
