@@ -20,6 +20,7 @@ class BotTeleDispatcher
         private ChatRequestFlow $chatRequests,
         private CsPoints $csPoints,
         private CsShiftFlow $csShifts,
+        private ChatLog $chatLog,
     ) {}
 
     public function handle(array $update): void
@@ -58,6 +59,13 @@ class BotTeleDispatcher
 
         // Last, so a points failure can never stop a ticket flow.
         $this->csPoints->recordMessage($u);
+
+        // The chat text is only kept for later study, so a failure here must never stop the bot.
+        try {
+            $this->chatLog->record($u);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /** "GS - Find Session" -> "Switch": a plain message answers whatever the session is waiting for. */
