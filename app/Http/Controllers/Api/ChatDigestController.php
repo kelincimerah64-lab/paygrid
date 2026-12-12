@@ -20,7 +20,7 @@ class ChatDigestController extends Controller
         $rows = DB::connection('bottele')->table('bot_chat_log')
             ->where('created_at', '>=', now()->subHours($hours))
             ->orderBy('created_at')
-            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'created_at']);
+            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'image_text', 'created_at']);
 
         $groups = $rows->groupBy('chat_id')->map(fn ($messages) => [
             'title' => (string) ($messages->first()->chat_title ?: 'Tanpa nama'),
@@ -30,6 +30,8 @@ class ChatDigestController extends Controller
                 'name' => (string) ($m->name ?: $m->username ?: 'Tanpa nama'),
                 'text' => (string) $m->text,
                 'has_photo' => (bool) $m->has_photo,
+                // What the AI read from the picture, when it has by now.
+                'image_text' => $m->image_text,
             ])->values(),
         ])->values();
 

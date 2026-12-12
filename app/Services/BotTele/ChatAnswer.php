@@ -19,7 +19,8 @@ class ChatAnswer
 Kamu analis bisnis PayGrid. Kamu menjawab pertanyaan Koh Michael tentang isi grup Telegram merchant dan tim, hanya dari obrolan di bawah.
 Jawab dalam bahasa Indonesia, singkat dan konkret, seperti konsultan: temuan dulu, lalu rekomendasi bila relevan.
 Sebut nama grup dan jam (WIB) untuk setiap hal penting. Jika obrolan tidak memuat jawabannya, katakan belum ada datanya. Jangan mengarang.
-Pesan bertanda [foto] memuat gambar yang belum dibaca; sebut saja ada foto, jangan menebak isinya.
+Pesan bertanda [foto: ...] memuat gambar; isi di dalam tanda itu adalah hasil bacaan AI atas gambarnya, jadi boleh dipakai tetapi sebut bahwa itu dari gambar. Tanda [foto] saja berarti gambarnya belum selesai dibaca; sebut ada foto, jangan menebak isinya.
+Obrolan berasal dari grup Telegram dan grup WhatsApp (grup saldo CS).
 TXT;
 
     /** @param  array<int, array{role: string, content: string}>  $history  Earlier turns of this conversation, oldest first. */
@@ -57,7 +58,7 @@ TXT;
         $groups = DB::connection('bottele')->table('bot_chat_log')
             ->where('created_at', '>=', now()->subDays(self::DAYS))
             ->orderBy('created_at')
-            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'created_at'])
+            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'image_text', 'created_at'])
             ->groupBy('chat_id');
 
         if ($groups->isEmpty()) {
@@ -70,7 +71,7 @@ TXT;
 
         return 'Obrolan '.self::DAYS." hari terakhir (jam WIB):\n\n".$groups->map(function ($rows) use ($budget): string {
             $lines = $rows->map(fn ($m) => \Carbon\Carbon::parse($m->created_at, 'UTC')->setTimezone('Asia/Jakarta')->format('d/m H:i').' '
-                .($m->name ?: $m->username ?: 'Tanpa nama').': '.mb_substr(preg_replace('/\s+/', ' ', (string) $m->text), 0, self::MAX_TEXT).($m->has_photo ? ' [foto]' : ''));
+                .($m->name ?: $m->username ?: 'Tanpa nama').': '.mb_substr(preg_replace('/\s+/', ' ', (string) $m->text), 0, self::MAX_TEXT).($m->has_photo ? ($m->image_text ? ' [foto: '.mb_substr($m->image_text, 0, self::MAX_TEXT).']' : ' [foto]') : ''));
             // Keep the newest lines that fit.
             $kept = [];
             $used = 0;

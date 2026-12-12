@@ -62,6 +62,11 @@ return [
         'forward_to' => env('CO_WEBHOOK_FORWARD_TO', 'http://127.0.0.1:8787/webhook'),
         // The group whose messages are kept in storage/logs/waha-group-*.log (PayGrid Automation).
         'keep_chat' => env('CO_WEBHOOK_KEEP_CHAT', '120363428088499482@g.us'),
+        // The WhatsApp groups whose messages go into the chat log for the summaries: "id=Name;id=Name" (the three balance groups).
+        'record_chats' => env('CO_WEBHOOK_RECORD_CHATS', '120363429687100596@g.us=S1 CS INA Pagi;120363414295006790@g.us=S2 CS INA SIANG SORE;120363429223548092@g.us=S3 CS INA 23:07'),
+        // WAHA of the Co PayGrid number, to fetch the pictures of those messages.
+        'waha_url' => env('CO_WEBHOOK_WAHA_URL'),
+        'waha_key' => env('CO_WEBHOOK_WAHA_KEY'),
     ],
 
     'telegram_bot' => [

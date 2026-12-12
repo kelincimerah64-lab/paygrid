@@ -17,6 +17,8 @@ class BotTeleChatLogTest extends TestCase
     {
         parent::setUp();
 
+        // A picture queues its reading; that part is tested in ChatLogWhatsAppAndImagesTest.
+        \Illuminate\Support\Facades\Queue::fake();
         Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
     }
 
