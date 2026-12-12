@@ -8,6 +8,7 @@ import { createFeatureRequests, FeatureStore } from './features.ts';
 import { investigateGemini } from './gemini.ts';
 import { maskPersonal, redact } from './guard.ts';
 import { investigateLlm } from './llm.ts';
+import { reminders } from './reminder.ts';
 import { RequestStore } from './requests.ts';
 import { recordBalance } from './saldo.ts';
 import { chatPoller, wahaClient } from './waha.ts';
@@ -138,6 +139,14 @@ const poll = chatPoller(waha, allowed, (message) => {
   }
   if (addressedToBot(message, botIds)) jobs(() => answer(message));
 });
+
+// The only thing the bot writes in the balance groups: a timed reminder. Nobody is answered there.
+if (config.saldo && config.saldoReminder.times.length) {
+  const { times, text } = config.saldoReminder;
+  const remind = reminders({ times, text, groupIds: config.saldo.groupIds, send: waha.send });
+  setInterval(() => void remind(), 20_000);
+  console.log(`[reminder] ${times.join(', ')} WIB to ${config.saldo.groupIds.length} balance groups`);
+}
 
 if (config.webhook) {
   webhookServer({ ...config.webhook, session: config.waha.session, deliver: poll.deliver });

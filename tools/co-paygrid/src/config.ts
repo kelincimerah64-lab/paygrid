@@ -1,6 +1,8 @@
 // Every setting comes from the environment (see .env.example). Nothing secret lives in code.
 
-export type Role = 'pemilik' | 'atasan' | 'anggota';
+import { parseTimes } from './reminder.ts';
+
+export type Role ='pemilik' | 'atasan' | 'anggota';
 
 export interface Member {
   name: string;
@@ -49,6 +51,11 @@ export function loadConfig() {
     saldo: process.env.SALDO_GROUP_ID?.trim() && process.env.PAYGRID_URL?.trim() && process.env.SALDO_REPORT_TOKEN?.trim()
       ? { groupIds: process.env.SALDO_GROUP_ID.split(',').map((id) => id.trim()).filter(Boolean), url: process.env.PAYGRID_URL.trim().replace(/\/+$/, ''), token: process.env.SALDO_REPORT_TOKEN.trim() }
       : null,
+    // Times of day (WIB, comma-separated) when one reminder is written into the balance groups, and its text. Off while SALDO_REMINDER_TIMES is empty.
+    saldoReminder: {
+      times: parseTimes(process.env.SALDO_REMINDER_TIMES),
+      text: process.env.SALDO_REMINDER_TEXT?.trim() || 'Pengingat: shift berakhir 5 menit lagi. Mohon isi laporan saldo sebelum serah terima.',
+    },
     // Messages pushed by WAHA through the PayGrid website, on this machine's own port. Off unless both are set; polling still runs.
     webhook: process.env.WEBHOOK_PORT?.trim() && process.env.WEBHOOK_HMAC_KEY?.trim()
       ? { port: Number(process.env.WEBHOOK_PORT), key: process.env.WEBHOOK_HMAC_KEY.trim() }
