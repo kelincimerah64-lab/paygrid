@@ -2,7 +2,7 @@
 
 import { parseTimes } from './reminder.ts';
 
-export type Role ='pemilik' | 'atasan' | 'anggota';
+export type Role = 'pemilik' | 'atasan' | 'anggota';
 
 export interface Member {
   name: string;
