@@ -13,9 +13,10 @@ use Throwable;
 /** The "User Summary" role: a chat where questions about the group chats are answered by the local model. */
 class UserSummaryController extends Controller
 {
-    public function index(): View
+    public function index(ChatAnswer $answers): View
     {
         return view('paygrid.user-summary', [
+            'groups' => $answers->groups(),
             'roleLabel' => 'User Summary',
             'menus' => app(MenuBuilder::class)->userSummary(),
             'active' => 'summary',
@@ -26,13 +27,14 @@ class UserSummaryController extends Controller
     {
         $data = $request->validate([
             'question' => ['required', 'string', 'max:1000'],
+            'group' => ['nullable', 'string', 'max:190'],
             'history' => ['nullable', 'array', 'max:12'],
             'history.*.role' => ['required', 'in:user,assistant'],
             'history.*.content' => ['required', 'string', 'max:6000'],
         ]);
 
         try {
-            $answer = $answers->ask($data['question'], $data['history'] ?? []);
+            $answer = $answers->ask($data['question'], $data['history'] ?? [], $data['group'] ?? null);
 
             // The model writes Markdown. Raw HTML in it is dropped, so the page can show the result as it is.
             return response()->json([

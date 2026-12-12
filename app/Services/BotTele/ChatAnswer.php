@@ -24,14 +24,14 @@ Obrolan berasal dari grup Telegram dan grup WhatsApp (grup saldo CS).
 TXT;
 
     /** @param  array<int, array{role: string, content: string}>  $history  Earlier turns of this conversation, oldest first. */
-    public function ask(string $question, array $history = []): string
+    public function ask(string $question, array $history = [], ?string $group = null): string
     {
         $config = config('services.llm');
         if (blank($config['base_url'] ?? null) || blank($config['model'] ?? null)) {
             throw new RuntimeException('AI belum diatur.');
         }
 
-        $messages = [['role' => 'system', 'content' => self::INSTRUCTION."\n\n".$this->chats($question)]];
+        $messages = [['role' => 'system', 'content' => self::INSTRUCTION."\n\n".$this->chats($question, $group)]];
         foreach (array_slice($history, -6) as $turn) {
             $messages[] = ['role' => $turn['role'], 'content' => $turn['content']];
         }
@@ -52,10 +52,18 @@ TXT;
         return $text;
     }
 
-    /** The recent chats, grouped. A group whose full name is in the question is the only one read; otherwise the busiest groups are. */
-    private function chats(string $question): string
+    /** The groups that have chats, as chat id => title, for the group picker. */
+    public function groups(): array
+    {
+        return DB::connection('bottele')->table('bot_chat_log')->whereNotNull('chat_title')->where('chat_title', '!=', '')
+            ->groupBy('chat_id')->selectRaw('chat_id, MAX(chat_title) as title')->orderBy('title')->pluck('title', 'chat_id')->all();
+    }
+
+    /** The recent chats, grouped. The group picked in the page is the only one read; else a group whose full name is in the question; else the busiest groups. */
+    private function chats(string $question, ?string $group = null): string
     {
         $groups = DB::connection('bottele')->table('bot_chat_log')
+            ->when(filled($group), fn ($q) => $q->where('chat_id', $group))
             ->where('created_at', '>=', now()->subDays(self::DAYS))
             ->orderBy('created_at')
             ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'image_text', 'created_at'])

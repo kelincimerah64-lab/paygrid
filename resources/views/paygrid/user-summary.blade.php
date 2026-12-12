@@ -28,6 +28,7 @@
     .us-msg.err{align-self:flex-start;background:rgba(220,38,38,.12);color:#b91c1c}
     .us-form{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
     .us-form textarea{flex:1;resize:vertical;min-height:48px;max-height:160px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;background:transparent;color:inherit}
+    .us-group{width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;background:transparent;color:inherit}
     .us-hint{opacity:.7;font-size:13px;margin:0 0 10px}
     @media (max-width:700px){.us-msg{max-width:92%}}
 </style>
@@ -35,8 +36,14 @@
 <section class="card qris-panel section" style="padding:16px 18px">
     <p class="us-hint">Tanya apa saja soal obrolan grup Telegram dan grup WhatsApp saldo CS 7 hari terakhir, misalnya "apa topik pembicaraan grup HG CS X TECH SUPPORT?" atau "komplain apa yang paling sering muncul minggu ini?". Isi gambar ikut dibaca AI (butuh beberapa menit setelah gambar dikirim). Jawaban datang dari AI internal, jadi cek sumber grup dan jam yang disebutkan.</p>
     <div id="us-chat" class="us-chat" aria-live="polite">
-        <div class="us-msg ai">Halo, silakan tanya soal isi grup. Sebut nama grup lengkap kalau mau fokus ke satu grup.</div>
+        <div class="us-msg ai">Halo, silakan tanya soal isi grup. Pilih grup di bawah kalau mau fokus ke satu grup.</div>
     </div>
+    <select id="us-group" class="us-group" aria-label="Pilih grup">
+        <option value="">Semua grup (AI pilih yang paling ramai)</option>
+        @foreach ($groups as $chatId => $title)
+            <option value="{{ $chatId }}">{{ $title }}</option>
+        @endforeach
+    </select>
     <form id="us-form" class="us-form">
         <textarea id="us-input" name="question" maxlength="1000" placeholder="Tulis pertanyaan…" required></textarea>
         <button id="us-send" class="btn primary" type="submit">Kirim</button>
@@ -49,6 +56,7 @@
     const form = document.getElementById('us-form');
     const input = document.getElementById('us-input');
     const send = document.getElementById('us-send');
+    const groupPick = document.getElementById('us-group');
     const history = [];
 
     // `html` is the answer as Markdown rendered by the server, which already dropped any raw HTML in it.
@@ -72,7 +80,7 @@
             const response = await fetch(@json(route('user-summary.ask')), {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token())},
-                body: JSON.stringify({question, history: history.slice(-12)}),
+                body: JSON.stringify({question, group: groupPick.value || null, history: history.slice(-12)}),
             });
             const body = await response.json().catch(() => ({}));
             waiting.remove();

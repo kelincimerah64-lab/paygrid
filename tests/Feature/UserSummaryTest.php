@@ -53,6 +53,19 @@ class UserSummaryTest extends TestCase
         });
     }
 
+    public function test_the_page_lists_the_groups_and_the_picked_group_is_the_only_one_read(): void
+    {
+        config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
+        Http::fake(['llm.test/*' => Http::response(['choices' => [['message' => ['content' => 'ok']]]])]);
+        $this->log(-1, 'Toko A', 'saldo belum masuk', 1);
+        $this->log(-2, 'Toko B', 'rahasia toko lain', 2);
+
+        $this->actingAs($this->summaryUser())->get('/ringkasan')->assertOk()->assertSee('Toko A')->assertSee('Toko B');
+        $this->actingAs($this->summaryUser())->postJson('/ringkasan/tanya', ['question' => 'ada apa?', 'group' => '-1'])->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request['messages'][0]['content'], 'saldo belum masuk') && ! str_contains($request['messages'][0]['content'], 'rahasia toko lain'));
+    }
+
     public function test_the_markdown_answer_is_shown_as_html_and_raw_html_in_it_is_dropped(): void
     {
         config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
