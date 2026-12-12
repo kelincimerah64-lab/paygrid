@@ -15,7 +15,8 @@ function wib(now: Date): string {
 
 interface ReminderSettings {
   times: string[];
-  text: string;
+  /** The message, or a function that writes it at the moment it is due (the daily summary). */
+  text: string | (() => Promise<string>);
   groupIds: string[];
   send: (chat: string, text: string) => Promise<void>;
 }
@@ -34,7 +35,7 @@ export function reminders({ times, text, groupIds, send }: ReminderSettings, now
       if (sent.has(key)) continue;
       sent.add(key);
       try {
-        await send(group, text);
+        await send(group, typeof text === 'string' ? text : await text());
         console.log(`[reminder] ${stamp} sent to ${group}`);
       } catch (error) {
         // Not retried: a late reminder is worse than a missing one.

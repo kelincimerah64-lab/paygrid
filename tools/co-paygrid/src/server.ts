@@ -4,6 +4,7 @@ import { investigate, type AgentReply } from './agent.ts';
 import { createApprovals } from './approvals.ts';
 import { createMemory, toWhatsApp } from './chat.ts';
 import { loadConfig, type Member } from './config.ts';
+import { dailyDigest } from './digest.ts';
 import { createFeatureRequests, FeatureStore } from './features.ts';
 import { investigateGemini } from './gemini.ts';
 import { maskPersonal, redact } from './guard.ts';
@@ -146,6 +147,16 @@ if (config.saldo && config.saldoReminder.times.length) {
   const remind = reminders({ times, text, groupIds: config.saldo.groupIds, send: waha.send });
   setInterval(() => void remind(), 20_000);
   console.log(`[reminder] ${times.join(', ')} WIB to ${config.saldo.groupIds.length} balance groups`);
+}
+
+// The daily summary of the Telegram group chats goes to one private chat, never to a group.
+if (config.digest && config.saldo && config.llm) {
+  const { to, time } = config.digest;
+  const { saldo, llm } = config;
+  const settings = { paygrid: { url: saldo.url, token: saldo.token }, llm };
+  const send = reminders({ times: [time], text: () => dailyDigest(settings), groupIds: [`${to}@c.us`], send: waha.send });
+  setInterval(() => void send(), 20_000);
+  console.log(`[digest] ${time} WIB to ...${to.slice(-4)}`);
 }
 
 if (config.webhook) {
