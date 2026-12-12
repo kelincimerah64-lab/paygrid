@@ -6,6 +6,7 @@ use App\Services\BotTele\ChatAnswer;
 use App\Services\Navigation\MenuBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
 
@@ -31,7 +32,13 @@ class UserSummaryController extends Controller
         ]);
 
         try {
-            return response()->json(['answer' => $answers->ask($data['question'], $data['history'] ?? [])]);
+            $answer = $answers->ask($data['question'], $data['history'] ?? []);
+
+            // The model writes Markdown. Raw HTML in it is dropped, so the page can show the result as it is.
+            return response()->json([
+                'answer' => $answer,
+                'html' => Str::markdown($answer, ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+            ]);
         } catch (Throwable $e) {
             report($e);
 

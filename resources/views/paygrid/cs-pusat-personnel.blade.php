@@ -36,6 +36,12 @@
     .pp-shiftbox { border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
     .pp-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
     .pp-grid th, .pp-grid td { border: 1px solid #e5e7eb; padding: 8px; text-align: center; vertical-align: middle; }
+    .pp-names { margin-top: 4px; font-size: 10.5px; line-height: 1.35; color: #475569; font-weight: 500; }
+    /* Smaller type, and names may wrap, so the whole table fits its section without a sideways scroll. */
+    .pp-people { font-size: 11px; }
+    .pp-people th { font-size: 9px; letter-spacing: .04em; padding-left: 5px; padding-right: 5px; }
+    .pp-people td { white-space: normal; padding: 6px 5px; font-size: 11px; }
+    .pp-people .btn { padding: 3px 8px; font-size: 11px; }
     .pp-ok { color: #166534; font-weight: 700; } .pp-low { color: #b45309; font-weight: 700; }
     .pp-today { background: #fff7ed; }
     @media (max-width: 1000px) { .pp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pp-main, .pp-shifts { grid-template-columns: 1fr; } }
@@ -88,7 +94,7 @@
             <button class="btn">Cari</button>
         </form>
         <div class="table-wrap">
-            <table class="table qris-table">
+            <table class="table qris-table pp-people">
                 <thead>
                     <tr><th>ID</th><th>Nama Lengkap</th><th>Callsign</th><th>Departemen</th><th>Posisi</th><th>Shift Hari Ini</th><th>Status</th><th>Aksi</th></tr>
                 </thead>
@@ -96,7 +102,7 @@
                     @forelse($people as $person)
                         <tr @if($selected?->id === $person->id) style="background:#fff7ed" @endif>
                             <td data-label="ID">{{ $person->employeeId() }}</td>
-                            <td data-label="Nama Lengkap"><a href="{{ route('center-support.personnel', $query(['person' => $person->id])) }}#personel"><strong>{{ $person->name }}</strong></a>@if($person->is_leader) <span class="badge">Leader</span>@endif</td>
+                            <td data-label="Nama Lengkap"><a href="{{ route('center-support.personnel', $query(['person' => $person->id])) }}#personel"><strong>{{ $person->name }}</strong></a></td>
                             <td data-label="Callsign">{{ $person->callsign ?: '-' }}</td>
                             <td data-label="Departemen"><span class="pp-pill {{ $person->department === 'tech' ? 'pp-tech' : 'pp-cs' }}">{{ $person->department === 'tech' ? 'Tech' : 'CS' }}</span></td>
                             <td data-label="Posisi">{{ $person->position ?: '-' }}</td>
@@ -204,6 +210,7 @@
                                     <td class="{{ $day['date']->isToday() ? 'pp-today' : '' }}">
                                         <span class="{{ $cell['count'] >= $cell['target'] ? 'pp-ok' : 'pp-low' }}">{{ $cell['count'] }} / {{ $cell['target'] }}</span><br>
                                         <span class="sub">{{ $cell['leader'] ? 'Leader: '.$cell['leader'] : '' }}</span>
+                                        @if($cell['names']->isNotEmpty())<div class="pp-names">{{ $cell['names']->implode(', ') }}</div>@endif
                                     </td>
                                 @endforeach
                             </tr>

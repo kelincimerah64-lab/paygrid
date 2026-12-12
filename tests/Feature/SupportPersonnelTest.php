@@ -125,6 +125,22 @@ class SupportPersonnelTest extends TestCase
         $this->assertSame(1, BotPersonnel::shiftsOn($day)[$person->id]);
     }
 
+    public function test_each_shift_of_the_week_lists_its_people_by_callsign_or_else_by_name_and_the_table_has_no_leader_badge(): void
+    {
+        $this->actingAs($this->csPusat());
+        $this->person(['name' => 'Budi Santoso', 'callsign' => 'Gordon', 'shift' => 1, 'is_leader' => true]);
+        $this->person(['name' => 'Tanpa Callsign', 'shift' => 1]);
+        $this->person(['name' => 'Malam', 'callsign' => 'Felix', 'shift' => 3]);
+
+        $response = $this->get(route('center-support.personnel', ['week' => '2026-12-08']))->assertOk();
+
+        $monday = $response->viewData('week')->first();
+        $this->assertSame(['Gordon', 'Tanpa Callsign'], $monday['shifts'][1]['names']->all());
+        $this->assertSame(['Felix'], $monday['shifts'][3]['names']->all());
+        $this->assertSame([], $monday['shifts'][2]['names']->all());
+        $response->assertSee('Gordon, Tanpa Callsign')->assertDontSee('<span class="badge">Leader</span>', false);
+    }
+
     public function test_a_bad_schedule_is_refused(): void
     {
         $this->actingAs($this->csPusat());

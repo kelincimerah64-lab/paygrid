@@ -13,6 +13,18 @@
     .us-msg{max-width:78%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;word-break:break-word}
     .us-msg.me{align-self:flex-end;background:var(--primary,#2563eb);color:#fff}
     .us-msg.ai{align-self:flex-start;background:rgba(127,127,127,.14)}
+    .us-msg.md{white-space:normal}
+    .us-msg.md>:first-child{margin-top:0}
+    .us-msg.md>:last-child{margin-bottom:0}
+    .us-msg.md h1,.us-msg.md h2,.us-msg.md h3,.us-msg.md h4{margin:14px 0 6px;font-size:1em;line-height:1.3}
+    .us-msg.md h1,.us-msg.md h2{font-size:1.1em}
+    .us-msg.md p{margin:6px 0}
+    .us-msg.md ul,.us-msg.md ol{margin:6px 0;padding-left:22px}
+    .us-msg.md li{margin:3px 0}
+    .us-msg.md hr{border:0;border-top:1px solid rgba(127,127,127,.3);margin:10px 0}
+    .us-msg.md table{border-collapse:collapse;margin:8px 0;font-size:.95em}
+    .us-msg.md th,.us-msg.md td{border:1px solid rgba(127,127,127,.35);padding:4px 8px;text-align:left}
+    .us-msg.md code{background:rgba(127,127,127,.2);padding:1px 5px;border-radius:4px}
     .us-msg.err{align-self:flex-start;background:rgba(220,38,38,.12);color:#b91c1c}
     .us-form{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
     .us-form textarea{flex:1;resize:vertical;min-height:48px;max-height:160px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;background:transparent;color:inherit}
@@ -39,10 +51,11 @@
     const send = document.getElementById('us-send');
     const history = [];
 
-    const add = (kind, text) => {
+    // `html` is the answer as Markdown rendered by the server, which already dropped any raw HTML in it.
+    const add = (kind, text, html) => {
         const el = document.createElement('div');
-        el.className = 'us-msg ' + kind;
-        el.textContent = text;
+        el.className = 'us-msg ' + kind + (html ? ' md' : '');
+        if (html) el.innerHTML = html; else el.textContent = text;
         chat.appendChild(el);
         chat.scrollTop = chat.scrollHeight;
         return el;
@@ -66,7 +79,7 @@
             if (!response.ok) {
                 add('err', body.error || (response.status === 422 ? 'Pertanyaan tidak valid.' : 'Gagal, coba lagi.'));
             } else {
-                add('ai', body.answer);
+                add('ai', body.answer, body.html);
                 history.push({role: 'user', content: question}, {role: 'assistant', content: body.answer});
             }
         } catch (e) {

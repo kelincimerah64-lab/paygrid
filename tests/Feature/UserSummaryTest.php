@@ -53,6 +53,20 @@ class UserSummaryTest extends TestCase
         });
     }
 
+    public function test_the_markdown_answer_is_shown_as_html_and_raw_html_in_it_is_dropped(): void
+    {
+        config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
+        Http::fake(['llm.test/*' => Http::response(['choices' => [['message' => ['content' => "## Topik\n\n- **Saldo** belum masuk\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))"]]]])]);
+
+        $json = $this->actingAs($this->summaryUser())->postJson('/ringkasan/tanya', ['question' => 'ada apa?'])->assertOk()->json();
+
+        $this->assertStringContainsString('<h2>Topik</h2>', $json['html']);
+        $this->assertStringContainsString('<strong>Saldo</strong>', $json['html']);
+        $this->assertStringNotContainsString('<script', $json['html']);
+        $this->assertStringNotContainsString('javascript:', $json['html']);
+        $this->assertStringContainsString('## Topik', $json['answer']);
+    }
+
     public function test_a_model_failure_is_a_plain_error_not_a_crash(): void
     {
         config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
