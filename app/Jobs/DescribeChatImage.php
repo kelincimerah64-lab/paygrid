@@ -40,7 +40,8 @@ class DescribeChatImage implements ShouldQueue
     /** The bot token is part of the address, so a failure never carries the address along. */
     private function telegramBytes(): string
     {
-        $token = (string) config('services.telegram_bot.bot_token');
+        // The token of the bot that sits in the groups (the same one TelegramClient uses).
+        $token = (string) config('bottele.bot_token');
         try {
             $file = Http::timeout(20)->get("https://api.telegram.org/bot{$token}/getFile", ['file_id' => $this->ref]);
             $path = $file->successful() ? $file->json('result.file_path') : null;

@@ -31,7 +31,7 @@ class ChatLogWhatsAppAndImagesTest extends TestCase
             'services.co_webhook.waha_url' => 'http://waha.test',
             'services.co_webhook.waha_key' => 'waha-secret',
             'services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm'],
-            'services.telegram_bot.bot_token' => 'TOKEN',
+            'bottele.bot_token' => 'TOKEN',
         ]);
         Queue::fake();
         Http::fake(['http://127.0.0.1:8787/*' => Http::response(['ok' => true])]);
