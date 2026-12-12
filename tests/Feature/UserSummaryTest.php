@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\UsesBotTeleDatabase;
+use Tests\TestCase;
+
+class UserSummaryTest extends TestCase
+{
+    use RefreshDatabase;
+    use UsesBotTeleDatabase;
+
+    private function summaryUser(string $role = 'user_summary'): User
+    {
+        return User::factory()->create(['role' => $role]);
+    }
+
+    private function log(int $chat, string $title, string $text, int $id): void
+    {
+        DB::connection('bottele')->table('bot_chat_log')->insert([
+            'chat_id' => $chat, 'chat_title' => $title, 'message_id' => $id, 'name' => 'Andi', 'username' => 'andi',
+            'text' => $text, 'has_photo' => 0, 'created_at' => now()->subHour(),
+        ]);
+    }
+
+    public function test_only_the_summary_role_and_superadmin_open_the_page(): void
+    {
+        $this->actingAs($this->summaryUser())->get('/ringkasan')->assertOk()->assertSee('Tanya Isi Grup');
+        $this->actingAs($this->summaryUser('superadmin'))->get('/ringkasan')->assertOk();
+        $this->actingAs($this->summaryUser('cs'))->get('/ringkasan')->assertForbidden();
+    }
+
+    public function test_the_question_is_answered_from_the_chats_of_the_named_group_only(): void
+    {
+        config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
+        Http::fake(['llm.test/*' => Http::response(['choices' => [['message' => ['content' => '<think>x</think>Toko A bahas saldo.']]]])]);
+        $this->log(-1, 'Toko A', 'saldo belum masuk', 1);
+        $this->log(-2, 'Toko B', 'rahasia toko lain', 2);
+
+        $this->actingAs($this->summaryUser())
+            ->postJson('/ringkasan/tanya', ['question' => 'apa topik grup Toko A?', 'history' => [['role' => 'user', 'content' => 'hai'], ['role' => 'assistant', 'content' => 'halo']]])
+            ->assertOk()->assertJson(['answer' => 'Toko A bahas saldo.']);
+
+        Http::assertSent(function ($request) {
+            $system = $request['messages'][0]['content'];
+
+            return str_contains($system, 'saldo belum masuk') && ! str_contains($system, 'rahasia toko lain')
+                && count($request['messages']) === 4 && $request['messages'][3]['content'] === 'apa topik grup Toko A?';
+        });
+    }
+
+    public function test_a_model_failure_is_a_plain_error_not_a_crash(): void
+    {
+        config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
+        Http::fake(['llm.test/*' => Http::response('', 503)]);
+
+        $this->actingAs($this->summaryUser())->postJson('/ringkasan/tanya', ['question' => 'halo'])
+            ->assertStatus(502)->assertJsonPath('error', 'AI sedang tidak bisa dihubungi. Coba lagi sebentar lagi.');
+    }
+
+    public function test_without_any_saved_chat_the_model_is_told_so(): void
+    {
+        config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);
+        Http::fake(['llm.test/*' => Http::response(['choices' => [['message' => ['content' => 'Belum ada data.']]]])]);
+
+        $this->actingAs($this->summaryUser())->postJson('/ringkasan/tanya', ['question' => 'ada apa?'])->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request['messages'][0]['content'], 'Belum ada obrolan grup'));
+    }
+}

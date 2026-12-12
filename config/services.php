@@ -49,6 +49,13 @@ return [
         'token' => env('SALDO_REPORT_TOKEN'),
     ],
 
+    // The self-hosted OpenAI-compatible model (Ollama) that answers on the User Summary page.
+    'llm' => [
+        'base_url' => env('LLM_BASE_URL'),
+        'api_key' => env('LLM_API_KEY'),
+        'model' => env('LLM_MODEL'),
+    ],
+
     // WAHA's message events for Co PayGrid arrive here, signed with this key, and are passed on to Co PayGrid's own port.
     'co_webhook' => [
         'hmac_key' => env('CO_WEBHOOK_HMAC_KEY'),

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/** The group chats the Telegram bot kept over the last hours, per group, for the daily summary Co PayGrid writes. */
+class ChatDigestController extends Controller
+{
+    public function __invoke(Request $request): JsonResponse
+    {
+        $token = (string) config('services.saldo_reports.token');
+        abort_unless($token !== '' && hash_equals($token, (string) $request->bearerToken()), 401);
+
+        $hours = min(max((int) $request->query('hours', 24), 1), 72);
+
+        $rows = DB::connection('bottele')->table('bot_chat_log')
+            ->where('created_at', '>=', now()->subHours($hours))
+            ->orderBy('created_at')
+            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'created_at']);
+
+        $groups = $rows->groupBy('chat_id')->map(fn ($messages) => [
+            'title' => (string) ($messages->first()->chat_title ?: 'Tanpa nama'),
+            'messages' => $messages->map(fn ($m) => [
+                // The app stores UTC; the people reading the summary think in Jakarta time.
+                'time' => \Carbon\Carbon::parse($m->created_at, 'UTC')->setTimezone('Asia/Jakarta')->format('H:i'),
+                'name' => (string) ($m->name ?: $m->username ?: 'Tanpa nama'),
+                'text' => (string) $m->text,
+                'has_photo' => (bool) $m->has_photo,
+            ])->values(),
+        ])->values();
+
+        return response()->json(['hours' => $hours, 'groups' => $groups]);
+    }
+}

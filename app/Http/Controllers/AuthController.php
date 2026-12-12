@@ -119,6 +119,7 @@ class AuthController extends Controller
             'superadmin' => route('superadmin.overview'),
             'cs_pusat' => route('center-support.tickets'),
             'cs_monitor' => route('cs-monitor.index'),
+            'user_summary' => route('user-summary.index'),
             'approver' => route('wa-tickets.pending'),
             'agent' => route('agent.overview'),
             'admin' => $user?->merchant ? route('merchant.admin.users', $user->merchant) : route('login'),

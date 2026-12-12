@@ -235,6 +235,11 @@ Route::post('/cs-pusat/cs-tech/{person}', [\App\Http\Controllers\SupportPersonne
 Route::delete('/cs-pusat/bot-telegram/{contact}', [\App\Http\Controllers\BotDirectoryController::class, 'destroy'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.destroy');
 });
 
+Route::middleware(['auth', 'role:user_summary,superadmin'])->group(function () {
+Route::get('/ringkasan', [\App\Http\Controllers\UserSummaryController::class, 'index'])->name('user-summary.index');
+Route::post('/ringkasan/tanya', [\App\Http\Controllers\UserSummaryController::class, 'ask'])->middleware('throttle:20,1')->name('user-summary.ask');
+});
+
 Route::middleware(['auth', 'role:ma,superadmin'])->group(function () {
 Route::get('/embedded/transactpro/toko/cs/index.html', fn (DashboardController $controller) => $controller->merchantCs(\App\Models\Merchant::query()->where('merchant_type', 'cm')->firstOrFail(), 'tickets', app(\App\Services\Navigation\MenuBuilder::class), app(\App\Services\MetricsService::class)))->middleware('auth')->name('legacy.cm.cs');
 Route::get('/embedded/transactpro/toko/finance/index.html', fn (DashboardController $controller) => $controller->merchantFinance(\App\Models\Merchant::query()->where('merchant_type', 'cm')->firstOrFail(), 'overview', app(\App\Services\Navigation\MenuBuilder::class)))->middleware('auth')->name('legacy.cm.finance');

@@ -62,6 +62,13 @@ class MenuBuilder
         ];
     }
 
+    public function userSummary(): array
+    {
+        return [
+            ['key' => 'summary', 'label' => 'User Summary', 'url' => route('user-summary.index')],
+        ];
+    }
+
     public function csMonitor(): array
     {
         return [
