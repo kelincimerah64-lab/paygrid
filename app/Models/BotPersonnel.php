@@ -15,6 +15,9 @@ class BotPersonnel extends Model
 {
     public const DEPARTMENTS = ['cs' => 'CS', 'tech' => 'Tech Support'];
 
+    /** The choices of the "Posisi" dropdown, as Koh Michael listed them. */
+    public const POSITIONS = ['CS Staff', 'Tech Staff', 'CS Lead', 'Tech Lead', 'CS Manager', 'Tech Manager', 'OFF Manager', 'OFF Admin'];
+
     protected $connection = 'bottele';
 
     protected $table = 'bot_personnel';

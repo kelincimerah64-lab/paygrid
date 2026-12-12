@@ -141,6 +141,25 @@ class SupportPersonnelTest extends TestCase
         $response->assertSee('Gordon, Tanpa Callsign')->assertDontSee('<span class="badge">Leader</span>', false);
     }
 
+    public function test_the_position_is_one_of_the_dropdown_choices_but_an_older_typed_one_stays_editable(): void
+    {
+        $this->actingAs($this->csPusat());
+        $person = $this->person(['name' => 'Lama', 'position' => 'Shift Leader']);
+        $fields = fn (array $extra) => $extra + ['name' => 'Lama', 'department' => 'cs', 'status' => 'active'];
+
+        $this->post(route('center-support.personnel.update', $person), $fields(['position' => 'Bos Besar']))->assertSessionHasErrors('position');
+        $this->assertSame('Shift Leader', $person->fresh()->position);
+
+        // The old value is kept when the person is saved without touching it, and is offered in the list.
+        $this->post(route('center-support.personnel.update', $person), $fields(['position' => 'Shift Leader']))->assertSessionHasNoErrors();
+        $this->get(route('center-support.personnel', ['person' => $person->id]))->assertSee('Shift Leader (lama)', false)->assertSee('<option value="CS Lead"', false);
+
+        $this->post(route('center-support.personnel.update', $person), $fields(['position' => 'CS Lead']))->assertSessionHasNoErrors();
+        $this->assertSame('CS Lead', $person->fresh()->position);
+
+        $this->post(route('center-support.personnel.store'), $fields(['name' => 'Baru', 'position' => 'Shift Leader']))->assertSessionHasErrors('position');
+    }
+
     public function test_a_bad_schedule_is_refused(): void
     {
         $this->actingAs($this->csPusat());

@@ -133,7 +133,14 @@
                         <select name="department">@foreach(\App\Models\BotPersonnel::DEPARTMENTS as $key => $label)<option value="{{ $key }}" @selected($value('department', 'cs') === $key)>{{ $label }}</option>@endforeach</select>
                     </label>
                 </div>
-                <label>Posisi<input name="position" maxlength="100" placeholder="CS Agent" value="{{ $value('position') }}"></label>
+                @php($position = (string) $value('position'))
+                <label>Posisi
+                    <select name="position">
+                        <option value="">Pilih</option>
+                        @foreach(\App\Models\BotPersonnel::POSITIONS as $choice)<option value="{{ $choice }}" @selected($position === $choice)>{{ $choice }}</option>@endforeach
+                        @if($position !== '' && ! in_array($position, \App\Models\BotPersonnel::POSITIONS, true))<option value="{{ $position }}" selected>{{ $position }} (lama)</option>@endif
+                    </select>
+                </label>
                 <div class="two">
                     <label>Nomor WhatsApp<input name="phone" inputmode="numeric" placeholder="081952023038" value="{{ $value('phone') }}"></label>
                     <label>Shift biasa

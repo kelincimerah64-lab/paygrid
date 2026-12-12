@@ -136,7 +136,8 @@ class SupportPersonnelController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'callsign' => ['nullable', 'string', 'max:50'],
             'department' => ['required', Rule::in(array_keys(BotPersonnel::DEPARTMENTS))],
-            'position' => ['nullable', 'string', 'max:100'],
+            // One of the dropdown choices, or the value the person already has (older entries were typed freely and must stay editable).
+            'position' => ['nullable', Rule::in(array_filter([...BotPersonnel::POSITIONS, $person?->position]))],
             'phone' => ['nullable', 'regex:/^\d{8,15}$/', Rule::unique('bottele.bot_personnel', 'phone')->ignore($person?->id)],
             'telegram_user_id' => ['nullable', 'regex:/^\d{5,15}$/', Rule::unique('bottele.bot_personnel', 'telegram_user_id')->ignore($person?->id)],
             'telegram_username' => ['nullable', 'regex:/^[A-Za-z0-9_]{4,32}$/'],
