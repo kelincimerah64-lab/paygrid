@@ -18,6 +18,16 @@ test('the prompt lists each group with its messages and marks photos', () => {
   assert.equal(digestPrompt([group('Kosong', [])]), null);
 });
 
+test('a picture shows what the AI read from it, or just [foto] while that is not ready', () => {
+  const prompt = digestPrompt([{ title: 'Toko A', messages: [
+    { time: '10:00', name: 'Andi', text: 'bukti', has_photo: true, image_text: 'Transfer berhasil Rp 1.500.000' },
+    { time: '10:01', name: 'Andi', text: '', has_photo: true, image_text: null },
+  ] }])!;
+
+  assert.match(prompt, /10:00 Andi: bukti \[foto: Transfer berhasil Rp 1\.500\.000\]/);
+  assert.match(prompt, /10:01 Andi: \[foto\]/);
+});
+
 test('a busy group keeps only its newest messages that fit', () => {
   const texts = Array.from({ length: 500 }, (_, i) => `pesan nomor ${i} ${'x'.repeat(100)}`);
 

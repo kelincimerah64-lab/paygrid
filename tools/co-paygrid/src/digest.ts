@@ -2,7 +2,7 @@
 
 export interface DigestGroup {
   title: string;
-  messages: Array<{ time: string; name: string; text: string; has_photo: boolean }>;
+  messages: Array<{ time: string; name: string; text: string; has_photo: boolean; /** What the AI read from the picture, when it has by now. */ image_text?: string | null }>;
 }
 
 export interface DigestSettings {
@@ -15,11 +15,12 @@ export interface DigestSettings {
 const MAX_PROMPT_CHARS = 14_000;
 const MAX_TEXT = 300;
 
-const INSTRUCTION = `Kamu analis bisnis PayGrid. Di bawah ini obrolan 24 jam terakhir dari beberapa grup Telegram (merchant dan tim).
+const INSTRUCTION = `Kamu analis bisnis PayGrid. Di bawah ini obrolan 24 jam terakhir dari beberapa grup Telegram dan WhatsApp (merchant dan tim).
 Tulis ringkasan untuk Koh Michael dalam bahasa Indonesia, hanya dari isi obrolan. Jangan mengarang.
 Untuk setiap grup tulis: topik utama, masalah atau komplain yang menonjol, dan satu rekomendasi tindak lanjut bila ada.
 Tutup dengan "Rekomendasi" untuk hal yang perlu dilihat lebih dulu. Singkat. Format WhatsApp: *tebal* untuk nama grup, tanpa tabel dan tanpa heading.
-Pesan bertanda [foto] memuat gambar yang belum dibaca; sebut saja ada foto, jangan menebak isinya.`;
+Pesan bertanda [foto: ...] memuat gambar; isi di dalam tanda itu adalah hasil bacaan AI atas gambarnya, jadi boleh dipakai. Tanda [foto] saja berarti gambarnya belum selesai dibaca; sebut ada foto, jangan menebak isinya.
+Obrolan berasal dari grup Telegram dan grup WhatsApp saldo CS.`;
 
 /** The prompt, or null when nobody wrote anything. */
 export function digestPrompt(groups: DigestGroup[]): string | null {
@@ -27,7 +28,11 @@ export function digestPrompt(groups: DigestGroup[]): string | null {
   if (active.length === 0) return null;
   const budget = Math.floor(MAX_PROMPT_CHARS / active.length);
   const blocks = active.map((group) => {
-    const lines = group.messages.map((m) => `${m.time} ${m.name}: ${m.text.replace(/\s+/g, ' ').slice(0, MAX_TEXT)}${m.has_photo ? ' [foto]' : ''}`.trim());
+    const lines = group.messages.map((m) => {
+      const text = m.text.replace(/\s+/g, ' ').slice(0, MAX_TEXT);
+      const photo = m.has_photo ? (m.image_text ? `[foto: ${m.image_text.slice(0, MAX_TEXT)}]` : '[foto]') : '';
+      return [`${m.time} ${m.name}:`, text, photo].filter(Boolean).join(' ');
+    });
     // Keep the newest lines that fit.
     const kept: string[] = [];
     let used = 0;
