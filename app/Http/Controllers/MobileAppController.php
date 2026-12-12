@@ -38,7 +38,7 @@ class MobileAppController extends Controller
     public function loginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route(Auth::user()->role === 'user_summary' ? 'user-summary.index' : 'mobile.dashboard');
+            return Auth::user()->role === 'user_summary' ? redirect('/ringkasan') : redirect()->route('mobile.dashboard');
         }
 
         return view('mobile.login');
@@ -73,7 +73,7 @@ class MobileAppController extends Controller
             $request->session()->regenerate();
             $audit->record('mobile.login', $user, null, ['role' => $user->role]);
 
-            return redirect()->route('user-summary.index');
+            return redirect('/ringkasan');
         }
 
         if ($this->resolvePortfolio($user) === null) {
