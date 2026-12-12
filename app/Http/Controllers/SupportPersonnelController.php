@@ -53,7 +53,7 @@ class SupportPersonnelController extends Controller
                 'shifts' => collect([1, 2, 3])->mapWithKeys(fn (int $n): array => [$n => [
                     'count' => collect($shifts)->filter(fn ($shift) => $shift === $n)->count(),
                     'target' => $targets[$n - 1],
-                    'leader' => $active->first(fn (BotPersonnel $p): bool => $p->is_leader && ($shifts[$p->id] ?? null) === $n)?->name,
+                    'leader' => ($leader = $active->first(fn (BotPersonnel $p): bool => $p->is_leader && ($shifts[$p->id] ?? null) === $n)) ? ($leader->callsign ?: $leader->name) : null,
                     // Callsign, or the name when there is none, sorted so the list does not move between days.
                     'names' => $active->filter(fn (BotPersonnel $p): bool => ($shifts[$p->id] ?? null) === $n)->map(fn (BotPersonnel $p): string => $p->callsign ?: $p->name)->sort()->values(),
                 ]]),

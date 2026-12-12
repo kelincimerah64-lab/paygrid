@@ -137,6 +137,9 @@ class SupportPersonnelTest extends TestCase
         $monday = $response->viewData('week')->first();
         $this->assertSame(['Gordon', 'Tanpa Callsign'], $monday['shifts'][1]['names']->all());
         $this->assertSame(['Felix'], $monday['shifts'][3]['names']->all());
+        // The leader of the shift is shown by callsign too, not by real name.
+        $this->assertSame('Gordon', $monday['shifts'][1]['leader']);
+        $this->assertNull($monday['shifts'][3]['leader']);
         $this->assertSame([], $monday['shifts'][2]['names']->all());
         $response->assertSee('Gordon, Tanpa Callsign')->assertDontSee('<span class="badge">Leader</span>', false);
     }
