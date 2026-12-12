@@ -30,12 +30,15 @@ export function reminders({ times, text, groupIds, send }: ReminderSettings, now
   return async (): Promise<void> => {
     const stamp = wib(now());
     if (!times.includes(stamp.slice(11))) return;
+    // A written text (the daily summary) is made once for all receivers, and a failure is the same failure for each.
+    let body: Promise<string> | undefined;
     for (const group of groupIds) {
       const key = `${stamp}|${group}`;
       if (sent.has(key)) continue;
       sent.add(key);
       try {
-        await send(group, typeof text === 'string' ? text : await text());
+        body ??= typeof text === 'string' ? Promise.resolve(text) : text();
+        await send(group, await body);
         console.log(`[reminder] ${stamp} sent to ${group}`);
       } catch (error) {
         // Not retried: a late reminder is worse than a missing one.

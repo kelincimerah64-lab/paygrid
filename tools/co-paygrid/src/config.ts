@@ -56,10 +56,13 @@ export function loadConfig() {
       times: parseTimes(process.env.SALDO_REMINDER_TIMES),
       text: process.env.SALDO_REMINDER_TEXT?.trim() || 'Pengingat: shift berakhir 5 menit lagi. Mohon isi laporan saldo sebelum serah terima.',
     },
-    // The daily summary of the Telegram group chats, written by the local model and sent to one number (country code, digits only) at DIGEST_TIME (WIB).
+    // The daily summary of the Telegram group chats, written by the local model and sent to private chats (numbers with country code, comma-separated) at DIGEST_TIME (WIB).
     // Needs the balance settings (the same website address and token) and LLM_BASE_URL. Off while DIGEST_TO or DIGEST_TIME is empty.
     digest: process.env.DIGEST_TO?.trim() && parseTimes(process.env.DIGEST_TIME).length === 1
-      ? { to: process.env.DIGEST_TO.replace(/\D/g, ''), time: parseTimes(process.env.DIGEST_TIME)[0] }
+      ? {
+          to: process.env.DIGEST_TO.split(',').map((phone) => phone.replace(/\D/g, '')).filter(Boolean),
+          time: parseTimes(process.env.DIGEST_TIME)[0],
+        }
       : null,
     // Messages pushed by WAHA through the PayGrid website, on this machine's own port. Off unless both are set; polling still runs.
     webhook: process.env.WEBHOOK_PORT?.trim() && process.env.WEBHOOK_HMAC_KEY?.trim()
