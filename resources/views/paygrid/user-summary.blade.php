@@ -32,7 +32,7 @@
     @media (max-width:700px){.us-msg{max-width:92%}}
 </style>
 
-<section class="card qris-panel section">
+<section class="card qris-panel section" style="padding:16px 18px">
     <p class="us-hint">Tanya apa saja soal obrolan grup Telegram 7 hari terakhir, misalnya "apa topik pembicaraan grup HG CS X TECH SUPPORT?" atau "komplain apa yang paling sering muncul minggu ini?". Gambar belum dibaca. Jawaban datang dari AI internal, jadi cek sumber grup dan jam yang disebutkan.</p>
     <div id="us-chat" class="us-chat" aria-live="polite">
         <div class="us-msg ai">Halo, silakan tanya soal isi grup. Sebut nama grup lengkap kalau mau fokus ke satu grup.</div>
