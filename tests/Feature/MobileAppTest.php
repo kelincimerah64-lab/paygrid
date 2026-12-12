@@ -11,11 +11,13 @@ use App\Models\TopupRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\UsesBotTeleDatabase;
 use Tests\TestCase;
 
 class MobileAppTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesBotTeleDatabase;
 
     private function makeMerchant(string $slug, string $role = 'admin', string $password = 'secret123'): array
     {
@@ -168,6 +170,22 @@ class MobileAppTest extends TestCase
     public function test_unauthenticated_desktop_request_still_redirects_to_desktop_login(): void
     {
         $this->get('/ma')->assertRedirect(route('login'));
+    }
+
+    public function test_user_summary_logs_in_on_mobile_and_lands_on_the_chat_page(): void
+    {
+        $user = User::query()->create([
+            'name' => 'Koh Michael',
+            'email' => 'koh@paygrid.local',
+            'username' => 'kohmichael',
+            'role' => 'user_summary',
+            'password' => Hash::make('secret123'),
+        ]);
+
+        $this->post(route('mobile.login.attempt'), ['email' => 'kohmichael', 'password' => 'secret123'])
+            ->assertRedirect(route('user-summary.index'));
+        $this->get(route('user-summary.index'))->assertOk()->assertSee('Tanya Isi Grup');
+        $this->get(route('mobile.login'))->assertRedirect(route('user-summary.index'));
     }
 
     public function test_unsupported_role_cannot_reach_the_mobile_dashboard(): void

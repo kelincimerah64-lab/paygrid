@@ -38,7 +38,7 @@ class MobileAppController extends Controller
     public function loginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('mobile.dashboard');
+            return redirect()->route(Auth::user()->role === 'user_summary' ? 'user-summary.index' : 'mobile.dashboard');
         }
 
         return view('mobile.login');
@@ -65,6 +65,15 @@ class MobileAppController extends Controller
 
         if (! $user->is_active) {
             return back()->withErrors(['email' => 'Akun nonaktif. Hubungi admin.'])->withInput(['email' => $data['email']]);
+        }
+
+        // User Summary has no merchant portfolio: the app opens its chat page (the same page as on the web) instead of the dashboard.
+        if ($user->role === 'user_summary') {
+            Auth::login($user);
+            $request->session()->regenerate();
+            $audit->record('mobile.login', $user, null, ['role' => $user->role]);
+
+            return redirect()->route('user-summary.index');
         }
 
         if ($this->resolvePortfolio($user) === null) {
