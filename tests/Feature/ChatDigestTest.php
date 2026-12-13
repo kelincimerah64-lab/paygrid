@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\BotTele\BotTime;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\UsesBotTeleDatabase;
 use Tests\TestCase;
@@ -32,16 +33,17 @@ class ChatDigestTest extends TestCase
     public function test_it_groups_the_latest_messages_by_group_in_jakarta_time(): void
     {
         config(['services.saldo_reports.token' => 'co-secret']);
-        $this->log(-1, 'Toko A', 'saldo belum masuk', now()->subHours(2)->setTime(10, 5), 1);
-        $this->log(-1, 'Toko A', 'sudah kak', now()->subHours(2)->setTime(10, 6), 2);
-        $this->log(-2, 'Toko B', 'tes', now()->subHour(), 3);
-        $this->log(-1, 'Toko A', 'terlalu lama', now()->subHours(30), 4);
+        // The bot stores Jakarta wall-clock time, so that is what the digest shows as it is.
+        $this->log(-1, 'Toko A', 'saldo belum masuk', BotTime::now()->subHours(2)->setTime(10, 5), 1);
+        $this->log(-1, 'Toko A', 'sudah kak', BotTime::now()->subHours(2)->setTime(10, 6), 2);
+        $this->log(-2, 'Toko B', 'tes', BotTime::now()->subHour(), 3);
+        $this->log(-1, 'Toko A', 'terlalu lama', BotTime::now()->subHours(30), 4);
 
         $json = $this->getJson('/api/chat-digest?hours=24', ['Authorization' => 'Bearer co-secret'])->assertOk()->json();
 
         $this->assertCount(2, $json['groups']);
         $a = collect($json['groups'])->firstWhere('title', 'Toko A');
         $this->assertSame(['saldo belum masuk', 'sudah kak'], array_column($a['messages'], 'text'));
-        $this->assertSame('17:05', $a['messages'][0]['time']);
+        $this->assertSame('10:05',$a['messages'][0]['time']);
     }
 }

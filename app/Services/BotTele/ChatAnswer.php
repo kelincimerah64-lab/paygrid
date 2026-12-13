@@ -64,7 +64,7 @@ TXT;
     {
         $groups = DB::connection('bottele')->table('bot_chat_log')
             ->when(filled($group), fn ($q) => $q->where('chat_id', $group))
-            ->where('created_at', '>=', now()->subDays(self::DAYS))
+            ->where('created_at', '>=', BotTime::now()->subDays(self::DAYS)->format(BotTime::FORMAT))
             ->orderBy('created_at')
             ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'image_text', 'created_at'])
             ->groupBy('chat_id');
@@ -78,7 +78,7 @@ TXT;
         $budget = intdiv(self::MAX_CHARS, $groups->count());
 
         return 'Obrolan '.self::DAYS." hari terakhir (jam WIB):\n\n".$groups->map(function ($rows) use ($budget): string {
-            $lines = $rows->map(fn ($m) => \Carbon\Carbon::parse($m->created_at, 'UTC')->setTimezone('Asia/Jakarta')->format('d/m H:i').' '
+            $lines = $rows->map(fn ($m) => BotTime::parse($m->created_at)->format('d/m H:i').' '
                 .($m->name ?: $m->username ?: 'Tanpa nama').': '.mb_substr(preg_replace('/\s+/', ' ', (string) $m->text), 0, self::MAX_TEXT).($m->has_photo ? ($m->image_text ? ' [foto: '.mb_substr($m->image_text, 0, self::MAX_TEXT).']' : ' [foto]') : ''));
             // Keep the newest lines that fit.
             $kept = [];

@@ -20,7 +20,14 @@ class DescribeChatImage implements ShouldQueue
     // The assistant queue's worker allows 180 seconds; the default one only 60, too short for a vision model.
     public int $timeout = 170;
 
-    public int $tries = 1;
+    // The self-hosted model sometimes drops a request (empty reply, connection reset); a later try usually gets through.
+    public int $tries = 3;
+
+    /** @return array<int, int> */
+    public function backoff(): array
+    {
+        return [60, 180];
+    }
 
     /** @param  string  $source  'telegram' (ref is a file id) or 'wa' (ref is the media address WAHA gave) */
     public function __construct(public string $chatId, public string $messageId, public string $source, public string $ref)
