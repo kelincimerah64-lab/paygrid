@@ -3,6 +3,8 @@
 namespace App\Services\BotTele;
 
 use App\Jobs\DescribeChatImage;
+use App\Jobs\SendMentionNotice;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Keeps the text of group messages the bot sees (Telegram) or hears about from WAHA (WhatsApp). ponytail: never pruned, prune on created_at if the table gets too big. */
@@ -30,6 +32,27 @@ class ChatLog
         if ($kept && $u['has_photo'] && $u['photo_file_id']) {
             DescribeChatImage::dispatch((string) $u['chat_id'], (string) $u['message_id'], 'telegram', (string) $u['photo_file_id']);
         }
+
+        if ($kept) {
+            $this->noticeMention($u);
+        }
+    }
+
+    /** A message that tags the configured person goes to their WhatsApp, at most one per group every two minutes. */
+    private function noticeMention(array $u): void
+    {
+        $username = ltrim((string) config('services.mention_notice.username'), '@');
+        $wa = preg_replace('/\D/', '', (string) config('services.mention_notice.wa'));
+        if ($username === '' || $wa === '' || ! preg_match('/(?<![\w])@'.preg_quote($username, '/').'(?![\w])/iu', (string) $u['text'])) {
+            return;
+        }
+        // Their own messages never notify them.
+        if (strcasecmp((string) $u['username'], $username) === 0 || ! Cache::add('mention-notice:'.$u['chat_id'], 1, 120)) {
+            return;
+        }
+
+        $name = trim($u['first_name'].' '.$u['last_name']) ?: ($u['username'] ?: 'Seseorang');
+        SendMentionNotice::dispatch($wa, "Kamu di-tag di grup Telegram *".($u['chat_title'] ?: 'Tanpa nama')."*\nDari: {$name}\n\n".mb_substr(preg_replace('/\s+/', ' ', (string) $u['text']), 0, 300));
     }
 
     /** One message of a WhatsApp group. `$imageUrl` is WAHA's address of its picture, when it has one. */

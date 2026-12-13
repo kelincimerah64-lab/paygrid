@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendMentionNotice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\UsesBotTeleDatabase;
 use Tests\TestCase;
 
@@ -38,6 +40,39 @@ class BotTeleChatLogTest extends TestCase
         $this->assertCount(2, $rows);
         $this->assertSame(['Toko A', 'Andi Toko', 'andi', 'saldo belum masuk kak', 0], [$rows[0]->chat_title, $rows[0]->name, $rows[0]->username, $rows[0]->text, $rows[0]->has_photo]);
         $this->assertSame(['bukti transfer', 1, 'big'], [$rows[1]->text, $rows[1]->has_photo, $rows[1]->photo_file_id]);
+    }
+
+    public function test_a_tag_of_the_configured_person_goes_to_their_whatsapp_once_per_group_for_a_while(): void
+    {
+        config(['services.mention_notice' => ['username' => 'michaellearns9388', 'wa' => '+1 (484) 638-7918']]);
+
+        $this->deliver(['message_id' => 30, 'text' => 'Koh @MichaelLearns9388 tolong cek saldo ini']);
+        $this->deliver(['message_id' => 31, 'text' => '@michaellearns9388 kok belum masuk?']);
+
+        Queue::assertPushed(SendMentionNotice::class, 1);
+        Queue::assertPushed(SendMentionNotice::class, fn (SendMentionNotice $job) => $job->wa === '14846387918'
+            && str_contains($job->text, 'Toko A') && str_contains($job->text, 'Andi Toko') && str_contains($job->text, 'tolong cek saldo ini'));
+    }
+
+    public function test_no_notice_when_off_when_the_person_writes_or_when_only_a_similar_name_is_tagged(): void
+    {
+        $this->deliver(['message_id' => 40, 'text' => '@michaellearns9388 halo']);
+        config(['services.mention_notice' => ['username' => 'michaellearns9388', 'wa' => '14846387918']]);
+        $this->deliver(['message_id' => 41, 'text' => '@michaellearns93889 halo']);
+        $this->deliver(['message_id' => 42, 'text' => 'ini @michaellearns9388 sendiri', 'from' => ['id' => 5, 'first_name' => 'Michael', 'username' => 'Michaellearns9388']]);
+
+        Queue::assertNotPushed(SendMentionNotice::class);
+    }
+
+    public function test_the_notice_job_sends_the_text_through_waha_from_the_co_session(): void
+    {
+        config(['services.co_webhook.waha_url' => 'http://waha.test', 'services.co_webhook.waha_key' => 'k', 'services.co_webhook.waha_session' => 'co-paygrid']);
+        Http::fake(['waha.test/*' => Http::response(['id' => 'x'], 201)]);
+
+        (new SendMentionNotice('14846387918', 'Kamu di-tag'))->handle();
+
+        Http::assertSent(fn ($request) => $request->url() === 'http://waha.test/api/sendText' && $request->hasHeader('X-Api-Key', 'k')
+            && $request['session'] === 'co-paygrid' && $request['chatId'] === '14846387918@c.us' && $request['text'] === 'Kamu di-tag');
     }
 
     public function test_private_chats_and_empty_messages_are_not_kept(): void

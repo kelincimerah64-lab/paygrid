@@ -67,6 +67,13 @@ return [
         // WAHA of the Co PayGrid number, to fetch the pictures of those messages.
         'waha_url' => env('CO_WEBHOOK_WAHA_URL'),
         'waha_key' => env('CO_WEBHOOK_WAHA_KEY'),
+        'waha_session' => env('CO_WEBHOOK_WAHA_SESSION', 'co-paygrid'),
+    ],
+
+    // Someone tagged in a Telegram group gets a WhatsApp message about it: the Telegram username (without @) and the WhatsApp number (digits). Off until both are set.
+    'mention_notice' => [
+        'username' => env('MENTION_NOTICE_USERNAME'),
+        'wa' => env('MENTION_NOTICE_WA'),
     ],
 
     'telegram_bot' => [
