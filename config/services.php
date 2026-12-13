@@ -70,6 +70,11 @@ return [
         'waha_session' => env('CO_WEBHOOK_WAHA_SESSION', 'co-paygrid'),
     ],
 
+    // MA usernames (comma separated) that may also open the User Summary page. Empty: none.
+    'user_summary' => [
+        'ma_usernames' => env('USER_SUMMARY_MA_USERNAMES'),
+    ],
+
     // Someone tagged in a Telegram group gets a WhatsApp message about it: the Telegram username (without @) and the WhatsApp number (digits). Off until both are set.
     'mention_notice' => [
         'username' => env('MENTION_NOTICE_USERNAME'),

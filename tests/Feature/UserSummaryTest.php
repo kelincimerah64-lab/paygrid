@@ -34,6 +34,22 @@ class UserSummaryTest extends TestCase
         $this->actingAs($this->summaryUser('cs'))->get('/ringkasan')->assertForbidden();
     }
 
+    public function test_only_the_named_ma_account_opens_the_page_and_sees_it_in_its_menu(): void
+    {
+        $michael = User::factory()->create(['role' => 'ma', 'username' => 'michael']);
+        $other = User::factory()->create(['role' => 'ma', 'username' => 'trustglobalpay']);
+
+        // Nobody is named yet: no MA gets in, and the MA menu has no such item.
+        $this->actingAs($michael)->get('/ringkasan')->assertForbidden();
+
+        config(['services.user_summary.ma_usernames' => ' Michael ']);
+        $this->actingAs($michael)->get('/ringkasan')->assertOk()->assertSee('Tanya Isi Grup')->assertSee('Overview');
+        $this->actingAs($michael)->postJson('/ringkasan/tanya', ['question' => ''])->assertStatus(422);
+        $this->actingAs($other)->get('/ringkasan')->assertForbidden();
+        $this->actingAs($other)->postJson('/ringkasan/tanya', ['question' => 'halo'])->assertForbidden();
+        $this->actingAs($other)->get('/ma')->assertOk()->assertDontSee('Tanya Isi Grup');
+    }
+
     public function test_the_question_is_answered_from_the_chats_of_the_named_group_only(): void
     {
         config(['services.llm' => ['base_url' => 'http://llm.test/v1', 'api_key' => 'k', 'model' => 'm']]);

@@ -235,7 +235,8 @@ Route::post('/cs-pusat/cs-tech/{person}', [\App\Http\Controllers\SupportPersonne
 Route::delete('/cs-pusat/bot-telegram/{contact}', [\App\Http\Controllers\BotDirectoryController::class, 'destroy'])->middleware('throttle:dashboard-writes')->name('center-support.bot-directory.destroy');
 });
 
-Route::middleware(['auth', 'role:user_summary,superadmin'])->group(function () {
+// MA is let through here, but the controller only lets the MA accounts named in USER_SUMMARY_MA_USERNAMES in.
+Route::middleware(['auth', 'role:user_summary,superadmin,ma'])->group(function () {
 Route::get('/ringkasan', [\App\Http\Controllers\UserSummaryController::class, 'index'])->name('user-summary.index');
 Route::post('/ringkasan/tanya', [\App\Http\Controllers\UserSummaryController::class, 'ask'])->middleware('throttle:20,1')->name('user-summary.ask');
 });

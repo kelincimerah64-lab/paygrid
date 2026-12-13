@@ -24,7 +24,11 @@ class MenuBuilder
 
     public function ma(): array
     {
-        return [
+        $summary = \App\Http\Controllers\UserSummaryController::allows(request()->user())
+            ? [['key' => 'summary', 'label' => 'Tanya Isi Grup', 'url' => route('user-summary.index')]]
+            : [];
+
+        return [...$summary,
             ['key' => 'overview', 'label' => 'Overview', 'url' => route('ma.overview')],
             ['key' => 'report', 'label' => 'Report', 'url' => route('ma.report')],
             ['key' => 'fee', 'label' => 'Fee', 'url' => route('ma.fee')],
