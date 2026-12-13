@@ -75,6 +75,37 @@ class BotTeleChatLogTest extends TestCase
             && $request['session'] === 'co-paygrid' && $request['chatId'] === '14846387918@c.us' && $request['text'] === 'Kamu di-tag');
     }
 
+    private function botMoved(string $old, string $new, string $type = 'supergroup', int $date = 1800000000): void
+    {
+        $this->withHeader('X-Telegram-Bot-Api-Secret-Token', 'hook-secret')->postJson('/api/bottele/webhook', ['my_chat_member' => [
+            'chat' => ['id' => -1009998887776, 'type' => $type, 'title' => 'NP x 7N CS SUPPORT'],
+            'from' => ['id' => 7, 'first_name' => 'Michael', 'last_name' => 'Learns'],
+            'date' => $date,
+            'old_chat_member' => ['status' => $old],
+            'new_chat_member' => ['status' => $new],
+        ]])->assertOk();
+    }
+
+    public function test_a_group_is_listed_as_soon_as_the_bot_is_added_to_it(): void
+    {
+        $this->botMoved('left', 'member');
+        $this->botMoved('left', 'member');
+
+        $rows = DB::connection('bottele')->table('bot_chat_log')->get();
+        $this->assertCount(1, $rows);
+        $this->assertSame(['-1009998887776', 'NP x 7N CS SUPPORT', 'Sistem', 'Bot ditambahkan ke grup oleh Michael Learns'], [(string) $rows[0]->chat_id, $rows[0]->chat_title, $rows[0]->name, $rows[0]->text]);
+    }
+
+    public function test_other_changes_of_the_bots_place_in_a_chat_are_not_kept(): void
+    {
+        $this->botMoved('member', 'administrator');
+        $this->botMoved('member', 'left');
+        $this->botMoved('left', 'kicked');
+        $this->botMoved('left', 'member', 'private');
+
+        $this->assertSame(0, DB::connection('bottele')->table('bot_chat_log')->count());
+    }
+
     public function test_private_chats_and_empty_messages_are_not_kept(): void
     {
         $this->deliver(['message_id' => 20, 'text' => 'halo bot'], 'private');

@@ -31,6 +31,17 @@ class BotTeleDispatcher
             return;
         }
 
+        if (is_array($member = $update['my_chat_member'] ?? null)) {
+            // Only so a group shows up (in the summary chat's group list) as soon as the bot joins it; a failure here must never stop the bot.
+            try {
+                $this->chatLog->recordBotAdded($member);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+
+            return;
+        }
+
         $u = $this->normalizer->normalize($update);
 
         match ($u['event_type']) {

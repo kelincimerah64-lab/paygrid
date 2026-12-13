@@ -38,6 +38,30 @@ class ChatLog
         }
     }
 
+    /** The bot was put in a group (Telegram's my_chat_member): one line in the log, so the group is listed before anyone writes in it. */
+    public function recordBotAdded(array $member): void
+    {
+        $chat = (array) ($member['chat'] ?? []);
+        $joined = in_array($member['new_chat_member']['status'] ?? '', ['member', 'administrator'], true)
+            && ! in_array($member['old_chat_member']['status'] ?? '', ['member', 'administrator'], true);
+        if (! in_array($chat['type'] ?? '', ['group', 'supergroup'], true) || ! $joined) {
+            return;
+        }
+
+        $by = (array) ($member['from'] ?? []);
+        $name = trim(($by['first_name'] ?? '').' '.($by['last_name'] ?? '')) ?: ($by['username'] ?? 'seseorang');
+        DB::connection('bottele')->table('bot_chat_log')->insertOrIgnore([
+            'chat_id' => $chat['id'],
+            'chat_title' => ($chat['title'] ?? '') ?: null,
+            'message_id' => 'bot-added-'.($member['date'] ?? time()),
+            'user_id' => $by['id'] ?? null,
+            'name' => 'Sistem',
+            'text' => "Bot ditambahkan ke grup oleh {$name}",
+            'has_photo' => 0,
+            'created_at' => BotTime::nowString(),
+        ]);
+    }
+
     /** A message that tags the configured person goes to their WhatsApp, at most one per group every two minutes. */
     private function noticeMention(array $u): void
     {
