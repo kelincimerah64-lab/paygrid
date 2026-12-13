@@ -10,7 +10,7 @@
 
 <style>
     .us-chat{display:flex;flex-direction:column;gap:12px;min-height:320px;max-height:60vh;overflow-y:auto;padding:4px 2px 12px}
-    .us-msg{max-width:78%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.5;word-break:break-word}
+    .us-msg{max-width:78%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;line-height:1.45;font-size:12px;word-break:break-word}
     .us-msg.me{align-self:flex-end;background:var(--primary,#2563eb);color:#fff}
     .us-msg.ai{align-self:flex-start;background:rgba(127,127,127,.14)}
     .us-msg.md{white-space:normal}
@@ -28,8 +28,8 @@
     .us-msg.err{align-self:flex-start;background:rgba(220,38,38,.12);color:#b91c1c}
     .us-form{display:flex;gap:10px;align-items:flex-end;margin-top:8px}
     .us-form textarea{flex:1;resize:vertical;min-height:48px;max-height:160px;padding:10px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;background:transparent;color:inherit}
-    .us-group{width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;background:transparent;color:inherit}
-    .us-hint{opacity:.7;font-size:13px;margin:0 0 10px}
+    .us-group{width:100%;margin-top:8px;padding:7px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.35);font:inherit;font-size:12px;font-size:12px;background:transparent;color:inherit}
+    .us-hint{opacity:.7;font-size:11px;margin:0 0 10px}
     @media (max-width:700px){.us-msg{max-width:92%}}
 </style>
 
