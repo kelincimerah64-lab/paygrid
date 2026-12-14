@@ -2,9 +2,11 @@
 
 namespace App\Services\BotTele;
 
+use App\Models\BotAttendance;
 use App\Models\BotSession;
 use App\Models\BotTelegramContact;
 use App\Models\BotTicket;
+use Illuminate\Support\Collection;
 
 /**
  * Technician side of a ticket's life: take, start investigation, send update,
@@ -43,7 +45,7 @@ class TicketFlow extends Flow
             // The first click took it, but its card edits never reached Telegram (a timeout), so the card still says
             // Take Ticket. Bring the clicked card and the merchant card up to ASSIGNED; the PIC then sees Start.
             if ($ticket->status === 'ASSIGNED') {
-                $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId));
+                $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId, $this->isLeader($ticket->assigned_user_id)));
                 $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantAssigned($ticket));
                 if ($this->isAssignedTo($ticket, $u)) {
                     return;
@@ -54,7 +56,7 @@ class TicketFlow extends Flow
             return;
         }
 
-        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId));
+        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId, $this->isLeader($ticket->assigned_user_id)));
         $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantAssigned($ticket));
 
         // "Prepare Delete OPEN Reminders": drop every reminder card except the one that was clicked.
@@ -63,6 +65,85 @@ class TicketFlow extends Flow
                 $this->telegram->deleteMessage($u['chat_id'], $messageId);
             }
         }
+    }
+
+    /** Not in n8n: the leader, who took a ticket, shows the technicians on shift to hand it to. */
+    public function askPushTarget(array $u, string $ticketId): ?string
+    {
+        $ticket = BotTicket::findByTicketId($ticketId);
+        if ($refusal = $this->pushRefusal($ticket, $u)) {
+            return $refusal;
+        }
+
+        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::pushKeyboard($ticketId, $this->freeTechnicians($u['user_id'])));
+
+        return null;
+    }
+
+    public function cancelPush(array $u, string $ticketId): ?string
+    {
+        $ticket = BotTicket::findByTicketId($ticketId);
+        if ($refusal = $this->pushRefusal($ticket, $u)) {
+            return $refusal;
+        }
+
+        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId, true));
+
+        return null;
+    }
+
+    /** $payload is "<technician user id>_<ticket id>". The ticket moves to that technician, still ASSIGNED. */
+    public function pushTo(array $u, string $payload): ?string
+    {
+        [$techId, $ticketId] = array_pad(explode('_', $payload, 2), 2, '');
+        $ticket = BotTicket::findByTicketId($ticketId);
+        if ($refusal = $this->pushRefusal($ticket, $u)) {
+            return $refusal;
+        }
+
+        $tech = $this->freeTechnicians($u['user_id'])->firstWhere('user_id', $techId);
+        if (! $tech) {
+            return 'Staff itu sedang tidak tersedia (belum absen atau sudah pegang tiket lain).';
+        }
+
+        $now = BotTime::nowString();
+        $fromName = (string) $ticket->assigned_name;
+        $ticket->update(['assigned_user_id' => $tech->user_id, 'assigned_name' => $tech->name, 'assigned_at' => $now, 'updated_at' => $now]);
+        $this->releaseTechnician($u['user_id']);
+        $tech->update(['active_ticket_id' => $ticketId, 'updated_at' => $now]);
+
+        $this->telegram->editMessageText($u['chat_id'], $u['message_id'], $this->cards->techAssigned($ticket), TicketCards::startKeyboard($ticketId));
+        $this->telegram->editMessageText($ticket->source_chat_id, $ticket->merchant_message_id, $this->cards->merchantAssigned($ticket));
+        $this->telegram->sendMessage($this->techChatId(), $this->cards->pushed($ticket, $fromName));
+
+        return null;
+    }
+
+    private function isLeader(mixed $userId): bool
+    {
+        $leaderId = config('bottele.leader_user_id');
+
+        return $leaderId !== null && $leaderId !== '' && (string) $leaderId === (string) $userId;
+    }
+
+    private function pushRefusal(?BotTicket $ticket, array $u): ?string
+    {
+        if (! $this->isLeader($u['user_id'])) {
+            return 'Hanya leader yang bisa push tiket.';
+        }
+
+        return $this->refusal($ticket, $u, 'ASSIGNED');
+    }
+
+    /** @return Collection<int, BotAttendance> technicians on shift with no ticket in hand, the leader excluded */
+    private function freeTechnicians(mixed $exceptUserId): Collection
+    {
+        $now = BotTime::now();
+
+        return BotAttendance::query()->where('status', 'HADIR')->where('user_id', '!=', $exceptUserId)->orderBy('id')->get()
+            ->filter(fn (BotAttendance $tech): bool => trim((string) $tech->active_ticket_id) === ''
+                && ($expiresAt = BotTime::parse($tech->expires_at)) && $expiresAt->greaterThan($now))
+            ->values();
     }
 
     /**

@@ -54,9 +54,33 @@ class TicketCards
         return [[['text' => 'Take Ticket', 'callback_data' => 'take_'.$ticketId], ['text' => 'Reject', 'callback_data' => 'reject_'.$ticketId]]];
     }
 
-    public static function startKeyboard(string $ticketId): array
+    /** $push adds the leader's "Push ke Staff" button. */
+    public static function startKeyboard(string $ticketId, bool $push = false): array
     {
-        return [[['text' => 'Start Investigation', 'callback_data' => 'progress_'.$ticketId]]];
+        $rows = [[['text' => 'Start Investigation', 'callback_data' => 'progress_'.$ticketId]]];
+        if ($push) {
+            $rows[] = [['text' => 'Push ke Staff', 'callback_data' => 'push_'.$ticketId]];
+        }
+
+        return $rows;
+    }
+
+    /** One button per free technician, plus Batal. callback_data stays well under Telegram's 64 bytes. */
+    public static function pushKeyboard(string $ticketId, iterable $technicians): array
+    {
+        $rows = [];
+        foreach ($technicians as $tech) {
+            $rows[] = [['text' => (string) $tech->name, 'callback_data' => 'pushto_'.$tech->user_id.'_'.$ticketId]];
+        }
+        $rows[] = [['text' => 'Batal', 'callback_data' => 'pushcancel_'.$ticketId]];
+
+        return $rows;
+    }
+
+    /** Sent to the tech group so the staff member who got a pushed ticket is notified. */
+    public function pushed(BotTicket $t, string $fromName): string
+    {
+        return '<b>'.$t->ticket_id.'</b> di-push oleh '.self::e($fromName).' ke '.self::link($t->assigned_user_id, $t->assigned_name, 'Tech').'. Silakan Start Investigation.';
     }
 
     public static function actionKeyboard(string $ticketId): array

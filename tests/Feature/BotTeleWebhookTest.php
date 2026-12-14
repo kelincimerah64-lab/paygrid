@@ -291,6 +291,51 @@ class BotTeleWebhookTest extends TestCase
         $this->assertStringContainsString('Status : 🟢', $resolvedCard['text']);
     }
 
+    public function test_leader_can_push_a_taken_ticket_to_a_free_technician_on_shift(): void
+    {
+        config(['bottele.leader_user_id' => (string) self::TECH, 'bottele.leader_name' => 'Gummy']);
+        $ticket = $this->openTicket();
+        $card = (int) $ticket->cs_group_message_id;
+        BotAttendance::query()->create(['user_id' => 702, 'name' => 'Staff Satu', 'status' => 'HADIR', 'expires_at' => '2026-10-23 17:00:00']);
+        BotAttendance::query()->create(['user_id' => 703, 'name' => 'Staff Sibuk', 'status' => 'HADIR', 'expires_at' => '2026-10-23 17:00:00', 'active_ticket_id' => 'X-1']);
+        BotAttendance::query()->create(['user_id' => 704, 'name' => 'Staff Pulang', 'status' => 'TIDAK_HADIR', 'expires_at' => '2026-10-23 17:00:00']);
+
+        // Only the leader's own card gets the Push button.
+        $this->click('take_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $card);
+        $this->assertSame('push_'.$ticket->ticket_id, $this->sent('editMessageText')->first()['reply_markup']['inline_keyboard'][1][0]['callback_data']);
+
+        // Push lists only free technicians on shift (not the busy, absent or the leader).
+        $this->click('push_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $card);
+        $keyboard = $this->sent('editMessageText')->last()['reply_markup']['inline_keyboard'];
+        $this->assertSame(['pushto_702_'.$ticket->ticket_id, 'pushcancel_'.$ticket->ticket_id], array_map(fn (array $row): string => $row[0]['callback_data'], $keyboard));
+
+        $this->click('pushto_702_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $card);
+        $ticket->refresh();
+        $this->assertSame('ASSIGNED', $ticket->status);
+        $this->assertSame(702, (int) $ticket->assigned_user_id);
+        $this->assertSame('Staff Satu', $ticket->assigned_name);
+        $this->assertSame($ticket->ticket_id, BotAttendance::query()->where('user_id', 702)->value('active_ticket_id'));
+        $this->assertStringContainsString('tg://user?id=702', $this->sent('sendMessage')->last()['text']);
+
+        // The new PIC can start it.
+        $this->click('progress_'.$ticket->ticket_id, 702, self::TECH_CHAT, $card);
+        $this->assertSame('ON_PROGRESS', $ticket->refresh()->status);
+    }
+
+    public function test_only_the_leader_who_holds_the_ticket_can_push_it(): void
+    {
+        config(['bottele.leader_user_id' => '900']);
+        $ticket = $this->openTicket();
+        $card = (int) $ticket->cs_group_message_id;
+        BotAttendance::query()->create(['user_id' => 702, 'name' => 'Staff Satu', 'status' => 'HADIR', 'expires_at' => '2026-10-23 17:00:00']);
+
+        $this->click('take_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $card);
+        $this->click('pushto_702_'.$ticket->ticket_id, self::TECH, self::TECH_CHAT, $card);
+
+        $this->assertSame(self::TECH, (int) $ticket->refresh()->assigned_user_id);
+        $this->assertSame('Hanya leader yang bisa push tiket.', $this->sent('answerCallbackQuery')->last()['text']);
+    }
+
     public function test_take_click_on_an_already_taken_ticket_brings_its_card_up_to_assigned(): void
     {
         $ticket = $this->openTicket();
