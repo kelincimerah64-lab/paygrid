@@ -68,6 +68,11 @@ return Application::configure(basePath: dirname(__DIR__))
             ->everyFiveMinutes()
             ->withoutOverlapping(4)
             ->runInBackground();
+
+        $schedule->command('channel-incidents:scan')
+            ->everyTwoMinutes()
+            ->withoutOverlapping(2)
+            ->runInBackground();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Restricted to Cloudflare's published edge ranges (cloudflare.com/ips) -

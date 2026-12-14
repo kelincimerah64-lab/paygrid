@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChannelIncidentController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\CsScopeController;
 use App\Http\Controllers\CenterSupportController;
@@ -29,6 +30,13 @@ Route::redirect('/', '/login');
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:login')->name('login.store');
 Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth')->name('logout');
+
+// Access further gated inside ChannelIncidentController (role OR username
+// allowlist) - role: middleware alone can't express the username half.
+Route::middleware(['auth'])->group(function () {
+    Route::get('/channel-incidents', [ChannelIncidentController::class, 'index'])->name('channel-incidents.index');
+    Route::post('/channel-incidents/{incident}/resolve', [ChannelIncidentController::class, 'resolve'])->middleware('throttle:dashboard-writes')->name('channel-incidents.resolve');
+});
 
 Route::prefix('mobile')->name('mobile.')->group(function () {
     Route::get('/login', [MobileAppController::class, 'loginForm'])->name('login');

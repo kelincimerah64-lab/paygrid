@@ -55,4 +55,13 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
     ],
 
+    // Access gate for the Correlated Incident Feed (/channel-incidents), in
+    // addition to role superadmin/user_summary - see ChannelIncidentController.
+    'channel_incidents' => [
+        'allowed_usernames' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('CHANNEL_INCIDENTS_ALLOWED_USERNAMES', ''))
+        ))),
+    ],
+
 ];
