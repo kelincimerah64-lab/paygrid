@@ -62,6 +62,10 @@ export function loadConfig() {
       ? {
           to: process.env.DIGEST_TO.split(',').map((phone) => phone.replace(/\D/g, '')).filter(Boolean),
           time: parseTimes(process.env.DIGEST_TIME)[0],
+          // A different model for the summary (the small chat model is too slow for the long text), when DIGEST_LLM_BASE_URL is set.
+          llm: process.env.DIGEST_LLM_BASE_URL?.trim()
+            ? { baseUrl: process.env.DIGEST_LLM_BASE_URL.trim().replace(/\/+$/, ''), apiKey: required('DIGEST_LLM_API_KEY'), model: required('DIGEST_LLM_MODEL') }
+            : null,
         }
       : null,
     // Messages pushed by WAHA through the PayGrid website, on this machine's own port. Off unless both are set; polling still runs.

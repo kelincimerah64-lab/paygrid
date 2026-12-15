@@ -214,6 +214,13 @@ test('the server comes from the environment, and a blank base URL switches it of
 
     delete process.env.LLM_MODEL;
     assert.throws(() => loadConfig(), /LLM_MODEL/);
+    process.env.LLM_MODEL = 'qwen3.5:9b';
+
+    // The summary may use its own model.
+    Object.assign(process.env, { DIGEST_TO: '6281', DIGEST_TIME: '18:00' });
+    assert.equal(loadConfig().digest?.llm, null);
+    Object.assign(process.env, { DIGEST_LLM_BASE_URL: 'http://big/v1/', DIGEST_LLM_API_KEY: 'k', DIGEST_LLM_MODEL: 'big' });
+    assert.deepEqual(loadConfig().digest?.llm, { baseUrl: 'http://big/v1', apiKey: 'k', model: 'big' });
   } finally {
     for (const key of Object.keys(process.env)) if (!(key in keep)) delete process.env[key];
     Object.assign(process.env, keep);

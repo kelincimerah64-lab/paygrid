@@ -152,8 +152,8 @@ if (config.saldo && config.saldoReminder.times.length) {
 // The daily summary of the Telegram group chats goes to one private chat, never to a group.
 if (config.digest && config.saldo && config.llm) {
   const { to, time } = config.digest;
-  const { saldo, llm } = config;
-  const settings = { paygrid: { url: saldo.url, token: saldo.token }, llm };
+  const { saldo } = config;
+  const settings = { paygrid: { url: saldo.url, token: saldo.token }, llm: config.digest.llm ?? config.llm };
   const send = reminders({ times: [time], text: () => dailyDigest(settings), groupIds: to.map((phone) => `${phone}@c.us`), send: waha.send });
   setInterval(() => void send(), 20_000);
   console.log(`[digest] ${time} WIB to ${to.map((phone) => `...${phone.slice(-4)}`).join(', ')}`);
