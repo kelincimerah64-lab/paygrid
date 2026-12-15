@@ -46,4 +46,21 @@ class ChatDigestTest extends TestCase
         $this->assertSame(['saldo belum masuk', 'sudah kak'], array_column($a['messages'], 'text'));
         $this->assertSame('10:05',$a['messages'][0]['time']);
     }
+
+    public function test_it_marks_our_own_people_apart_from_the_merchants(): void
+    {
+        config(['services.saldo_reports.token' => 'co-secret', 'bottele.team_user_ids' => ['77'], 'bottele.team_usernames' => ['@Boss']]);
+        \App\Models\BotPersonnel::create(['name' => 'Karim', 'department' => 'tech', 'position' => 'Tech', 'telegram_username' => 'ts_karim', 'status' => 'active']);
+        $at = BotTime::now()->subHour();
+        foreach ([['merchant', 1, 'toko'], ['ts_Karim', 2, 'x'], ['boss', 3, 'y'], ['other', 77, 'z']] as $i => [$username, $userId, $name]) {
+            DB::connection('bottele')->table('bot_chat_log')->insert([
+                'chat_id' => -1, 'chat_title' => 'G', 'message_id' => $i + 1, 'user_id' => $userId, 'name' => $name, 'username' => $username,
+                'text' => 'hi', 'has_photo' => 0, 'created_at' => $at,
+            ]);
+        }
+
+        $json = $this->getJson('/api/chat-digest', ['Authorization' => 'Bearer co-secret'])->assertOk()->json();
+
+        $this->assertSame([false, true, true, true], array_column($json['groups'][0]['messages'], 'team'));
+    }
 }

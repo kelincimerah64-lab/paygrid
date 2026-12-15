@@ -42,6 +42,11 @@ return [
     // Comma-separated Telegram user ids of the CS team, who earn reaction points; empty = no one does.
     'cs_user_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_CS_USER_IDS'))))),
 
+    // Comma-separated Telegram user ids and usernames (no @) of our own people besides the CS and Tech Support
+    // team on their page, e.g. the bosses; the daily summary tells them apart from the merchants.
+    'team_user_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_TEAM_USER_IDS'))))),
+    'team_usernames' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_TEAM_USERNAMES'))))),
+
     // Start time (WIB) of CS shift 1, 2 and 3; each shift ends where the next one starts.
     'cs_shift_starts' => array_map('trim', explode(',', (string) env('BOTTELE_CS_SHIFT_STARTS', '08:00,15:00,23:00'))),
     // How many people each shift needs (Koh Michael: 6, 8, 6); the "CS & Tech Support" page counts coverage against it.
