@@ -22,14 +22,14 @@ class ChatDigestController extends Controller
         $rows = DB::connection('bottele')->table('bot_chat_log')
             ->where('created_at', '>=', BotTime::now()->subHours($hours)->format(BotTime::FORMAT))
             ->orderBy('created_at')
-            ->get(['chat_id', 'chat_title', 'name', 'username', 'text', 'has_photo', 'image_text', 'created_at']);
+            ->get(['chat_id', 'chat_title', 'name', 'username', 'user_id', 'text', 'has_photo', 'image_text', 'created_at']);
 
         $groups = $rows->groupBy('chat_id')->map(fn ($messages) => [
             'title' => (string) ($messages->first()->chat_title ?: 'Tanpa nama'),
             'messages' => $messages->map(fn ($m) => [
                 // The bot already stores Jakarta wall-clock time, which is what the readers of the summary think in.
                 'time' => BotTime::parse($m->created_at)->format('H:i'),
-                'name' => ChatLog::sender($m->name, $m->username),
+                'name' => ChatLog::sender($m->name, $m->username, $m->user_id),
                 'text' => (string) $m->text,
                 'has_photo' => (bool) $m->has_photo,
                 // What the AI read from the picture, when it has by now.

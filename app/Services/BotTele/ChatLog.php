@@ -10,16 +10,27 @@ use Illuminate\Support\Facades\DB;
 /** Keeps the text of group messages the bot sees (Telegram) or hears about from WAHA (WhatsApp). ponytail: never pruned, prune on created_at if the table gets too big. */
 class ChatLog
 {
-    /** Who sent it. A profile named "Unknown" says nothing, so the @username is shown with it. */
-    public static function sender(?string $name, ?string $username): string
+    /** Who sent it. A profile named "Unknown" says nothing, so the @username and the Telegram id are shown with it. */
+    public static function sender(?string $name, ?string $username, mixed $userId = null): string
     {
         $name = trim((string) $name);
-        $username = trim((string) $username);
-        if ($name === '' || strtolower(preg_replace('/\s+/', '', $name)) === 'unknown') {
-            return $username === '' ? ($name ?: 'Tanpa nama') : ($name === '' ? '@'.$username : $name.' (@'.$username.')');
+        if ($name !== '' && strtolower(preg_replace('/\s+/', '', $name)) !== 'unknown') {
+            return $name;
         }
 
-        return $name;
+        $username = trim((string) $username);
+        $ids = array_filter([$username !== '' ? '@'.$username : '', (string) $userId !== '' ? 'id '.$userId : '']);
+        if ($ids === []) {
+            return $name ?: 'Tanpa nama';
+        }
+
+        return $name === '' ? implode(', ', $ids) : $name.' ('.implode(', ', $ids).')';
+    }
+
+    /** t.me link of a message in a supergroup (chat id -100…); null for any other chat, which has none. */
+    public static function messageLink(mixed $chatId, mixed $messageId): ?string
+    {
+        return preg_match('/^-100(\d+)$/', (string) $chatId, $m) && (string) $messageId !== '' ? 'https://t.me/c/'.$m[1].'/'.$messageId : null;
     }
 
     public function record(array $u): void
@@ -87,8 +98,9 @@ class ChatLog
             return;
         }
 
-        $name = self::sender(trim($u['first_name'].' '.$u['last_name']), $u['username']);
-        SendMentionNotice::dispatch($wa, "Kamu di-tag di grup Telegram *".($u['chat_title'] ?: 'Tanpa nama')."*\nDari: {$name}\n\n".mb_substr(preg_replace('/\s+/', ' ', (string) $u['text']), 0, 300));
+        $name = self::sender(trim($u['first_name'].' '.$u['last_name']), $u['username'], $u['user_id']);
+        $link = self::messageLink($u['chat_id'], $u['message_id']);
+        SendMentionNotice::dispatch($wa, "Kamu di-tag di grup Telegram *".($u['chat_title'] ?: 'Tanpa nama')."*\nDari: {$name}\nTelegram ID: ".($u['user_id'] ?: '-').($link ? "\nLink: {$link}" : '')."\n\n".mb_substr(preg_replace('/\s+/', ' ', (string) $u['text']), 0, 300));
     }
 
     /** One message of a WhatsApp group. `$imageUrl` is WAHA's address of its picture, when it has one. */

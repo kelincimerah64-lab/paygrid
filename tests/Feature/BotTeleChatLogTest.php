@@ -47,6 +47,10 @@ class BotTeleChatLogTest extends TestCase
         $this->assertSame('U N K N O W N (@kambingcuan)', \App\Services\BotTele\ChatLog::sender('U N K N O W N', 'kambingcuan'));
         $this->assertSame('Unknown (@x)', \App\Services\BotTele\ChatLog::sender('Unknown', 'x'));
         $this->assertSame('@x', \App\Services\BotTele\ChatLog::sender('', 'x'));
+        $this->assertSame('U N K N O W N (@kambingcuan, id 8004398701)', \App\Services\BotTele\ChatLog::sender('U N K N O W N', 'kambingcuan', 8004398701));
+        $this->assertSame('U N K N O W N (id 5)', \App\Services\BotTele\ChatLog::sender('U N K N O W N', null, 5));
+        $this->assertSame('https://t.me/c/4430917316/30', \App\Services\BotTele\ChatLog::messageLink(-1004430917316, 30));
+        $this->assertNull(\App\Services\BotTele\ChatLog::messageLink(-555, 30));
         $this->assertSame('Andi Toko', \App\Services\BotTele\ChatLog::sender('Andi Toko', 'andi'));
         $this->assertSame('U N K N O W N', \App\Services\BotTele\ChatLog::sender('U N K N O W N', null));
         $this->assertSame('Tanpa nama', \App\Services\BotTele\ChatLog::sender(null, null));
@@ -61,7 +65,8 @@ class BotTeleChatLogTest extends TestCase
 
         Queue::assertPushed(SendMentionNotice::class, 1);
         Queue::assertPushed(SendMentionNotice::class, fn (SendMentionNotice $job) => $job->wa === '14846387918'
-            && str_contains($job->text, 'Toko A') && str_contains($job->text, 'Andi Toko') && str_contains($job->text, 'tolong cek saldo ini'));
+            && str_contains($job->text, 'Toko A') && str_contains($job->text, 'Andi Toko') && str_contains($job->text, 'tolong cek saldo ini')
+            && str_contains($job->text, 'Telegram ID: 901') && str_contains($job->text, 'Link: https://t.me/c/4430917316/30'));
     }
 
     public function test_no_notice_when_off_when_the_person_writes_or_when_only_a_similar_name_is_tagged(): void
