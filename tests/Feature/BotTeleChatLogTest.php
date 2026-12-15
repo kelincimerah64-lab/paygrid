@@ -42,6 +42,16 @@ class BotTeleChatLogTest extends TestCase
         $this->assertSame(['bukti transfer', 1, 'big'], [$rows[1]->text, $rows[1]->has_photo, $rows[1]->photo_file_id]);
     }
 
+    public function test_a_sender_named_unknown_is_shown_with_the_username(): void
+    {
+        $this->assertSame('U N K N O W N (@kambingcuan)', \App\Services\BotTele\ChatLog::sender('U N K N O W N', 'kambingcuan'));
+        $this->assertSame('Unknown (@x)', \App\Services\BotTele\ChatLog::sender('Unknown', 'x'));
+        $this->assertSame('@x', \App\Services\BotTele\ChatLog::sender('', 'x'));
+        $this->assertSame('Andi Toko', \App\Services\BotTele\ChatLog::sender('Andi Toko', 'andi'));
+        $this->assertSame('U N K N O W N', \App\Services\BotTele\ChatLog::sender('U N K N O W N', null));
+        $this->assertSame('Tanpa nama', \App\Services\BotTele\ChatLog::sender(null, null));
+    }
+
     public function test_a_tag_of_the_configured_person_goes_to_their_whatsapp_once_per_group_for_a_while(): void
     {
         config(['services.mention_notice' => ['username' => 'michaellearns9388', 'wa' => '+1 (484) 638-7918']]);

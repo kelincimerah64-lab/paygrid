@@ -79,7 +79,7 @@ TXT;
 
         return 'Obrolan '.self::DAYS." hari terakhir (jam WIB):\n\n".$groups->map(function ($rows) use ($budget): string {
             $lines = $rows->map(fn ($m) => BotTime::parse($m->created_at)->format('d/m H:i').' '
-                .($m->name ?: $m->username ?: 'Tanpa nama').': '.mb_substr(preg_replace('/\s+/', ' ', (string) $m->text), 0, self::MAX_TEXT).($m->has_photo ? ($m->image_text ? ' [foto: '.mb_substr($m->image_text, 0, self::MAX_TEXT).']' : ' [foto]') : ''));
+                .ChatLog::sender($m->name, $m->username).': '.mb_substr(preg_replace('/\s+/', ' ', (string) $m->text), 0, self::MAX_TEXT).($m->has_photo ? ($m->image_text ? ' [foto: '.mb_substr($m->image_text, 0, self::MAX_TEXT).']' : ' [foto]') : ''));
             // Keep the newest lines that fit.
             $kept = [];
             $used = 0;

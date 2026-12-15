@@ -10,6 +10,18 @@ use Illuminate\Support\Facades\DB;
 /** Keeps the text of group messages the bot sees (Telegram) or hears about from WAHA (WhatsApp). ponytail: never pruned, prune on created_at if the table gets too big. */
 class ChatLog
 {
+    /** Who sent it. A profile named "Unknown" says nothing, so the @username is shown with it. */
+    public static function sender(?string $name, ?string $username): string
+    {
+        $name = trim((string) $name);
+        $username = trim((string) $username);
+        if ($name === '' || strtolower(preg_replace('/\s+/', '', $name)) === 'unknown') {
+            return $username === '' ? ($name ?: 'Tanpa nama') : ($name === '' ? '@'.$username : $name.' (@'.$username.')');
+        }
+
+        return $name;
+    }
+
     public function record(array $u): void
     {
         if (! in_array($u['chat_type'], ['group', 'supergroup'], true) || ($u['text'] === '' && ! $u['has_photo'])) {
@@ -75,7 +87,7 @@ class ChatLog
             return;
         }
 
-        $name = trim($u['first_name'].' '.$u['last_name']) ?: ($u['username'] ?: 'Seseorang');
+        $name = self::sender(trim($u['first_name'].' '.$u['last_name']), $u['username']);
         SendMentionNotice::dispatch($wa, "Kamu di-tag di grup Telegram *".($u['chat_title'] ?: 'Tanpa nama')."*\nDari: {$name}\n\n".mb_substr(preg_replace('/\s+/', ' ', (string) $u['text']), 0, 300));
     }
 

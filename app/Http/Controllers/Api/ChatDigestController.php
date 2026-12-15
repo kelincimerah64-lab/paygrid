@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\BotTele\BotTime;
+use App\Services\BotTele\ChatLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class ChatDigestController extends Controller
             'messages' => $messages->map(fn ($m) => [
                 // The bot already stores Jakarta wall-clock time, which is what the readers of the summary think in.
                 'time' => BotTime::parse($m->created_at)->format('H:i'),
-                'name' => (string) ($m->name ?: $m->username ?: 'Tanpa nama'),
+                'name' => ChatLog::sender($m->name, $m->username),
                 'text' => (string) $m->text,
                 'has_photo' => (bool) $m->has_photo,
                 // What the AI read from the picture, when it has by now.
