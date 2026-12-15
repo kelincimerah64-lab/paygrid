@@ -28,6 +28,16 @@ test('a picture shows what the AI read from it, or just [foto] while that is not
   assert.match(prompt, /10:01 Andi: \[foto\]/);
 });
 
+test('a sender from our own team is tagged [TIM], a merchant is not', () => {
+  const prompt = digestPrompt([{ title: 'Toko A', messages: [
+    { time: '10:00', name: 'Budi', text: 'saldo belum masuk', has_photo: false, team: false },
+    { time: '10:01', name: 'Gummy', text: 'kami cek', has_photo: false, team: true },
+  ] }])!;
+
+  assert.match(prompt, /10:00 Budi: saldo belum masuk/);
+  assert.match(prompt, /10:01 Gummy \[TIM\]: kami cek/);
+});
+
 test('a busy group keeps only its newest messages that fit', () => {
   const texts = Array.from({ length: 500 }, (_, i) => `pesan nomor ${i} ${'x'.repeat(100)}`);
 

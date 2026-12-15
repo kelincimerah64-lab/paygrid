@@ -2,7 +2,7 @@
 
 export interface DigestGroup {
   title: string;
-  messages: Array<{ time: string; name: string; text: string; has_photo: boolean; /** What the AI read from the picture, when it has by now. */ image_text?: string | null }>;
+  messages: Array<{ time: string; name: string; text: string; has_photo: boolean; /** Our own people (CS, Tech Support, the bosses) rather than a merchant. */ team?: boolean; /** What the AI read from the picture, when it has by now. */ image_text?: string | null }>;
 }
 
 export interface DigestSettings {
@@ -20,7 +20,9 @@ Tulis ringkasan untuk Koh Michael dalam bahasa Indonesia, hanya dari isi obrolan
 Untuk setiap grup tulis: topik utama, masalah atau komplain yang menonjol, dan satu rekomendasi tindak lanjut bila ada.
 Tutup dengan "Rekomendasi" untuk hal yang perlu dilihat lebih dulu. Singkat. Format WhatsApp: *tebal* untuk nama grup, tanpa tabel dan tanpa heading.
 Pesan bertanda [foto: ...] memuat gambar; isi di dalam tanda itu adalah hasil bacaan AI atas gambarnya, jadi boleh dipakai. Tanda [foto] saja berarti gambarnya belum selesai dibaca; sebut ada foto, jangan menebak isinya.
-Obrolan berasal dari grup Telegram dan grup WhatsApp saldo CS.`;
+Obrolan berasal dari grup Telegram dan grup WhatsApp saldo CS.
+Pengirim bertanda [TIM] adalah orang tim kita (CS, Tech Support, atasan); pengirim tanpa tanda itu adalah merchant atau pihak luar.
+Di setiap grup bedakan dengan jelas apa yang disampaikan merchant dan apa yang dijawab atau ditangani tim kita, dan sebut bila keluhan merchant belum dijawab tim.`;
 
 /** The prompt, or null when nobody wrote anything. */
 export function digestPrompt(groups: DigestGroup[]): string | null {
@@ -31,7 +33,7 @@ export function digestPrompt(groups: DigestGroup[]): string | null {
     const lines = group.messages.map((m) => {
       const text = m.text.replace(/\s+/g, ' ').slice(0, MAX_TEXT);
       const photo = m.has_photo ? (m.image_text ? `[foto: ${m.image_text.slice(0, MAX_TEXT)}]` : '[foto]') : '';
-      return [`${m.time} ${m.name}:`, text, photo].filter(Boolean).join(' ');
+      return [`${m.time} ${m.name}${m.team ? ' [TIM]' : ''}:`, text, photo].filter(Boolean).join(' ');
     });
     // Keep the newest lines that fit.
     const kept: string[] = [];
