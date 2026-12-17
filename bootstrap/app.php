@@ -78,6 +78,12 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping(10)
             ->runInBackground();
 
+        // Runs every minute and acts only when a CS shift has just ended.
+        $schedule->command('bottele:shift-report')
+            ->everyMinute()
+            ->withoutOverlapping(2)
+            ->timezone('Asia/Jakarta');
+
         $schedule->command('bottele:cs-points-recap')
             ->weeklyOn(1, '09:00')
             ->timezone('Asia/Jakarta');

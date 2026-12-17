@@ -4,6 +4,7 @@ namespace App\Services\BotTele;
 
 use App\Jobs\DescribeChatImage;
 use App\Jobs\SendMentionNotice;
+use App\Models\BotPersonnel;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,29 @@ class ChatLog
         }
 
         return $name === '' ? implode(', ', $ids) : $name.' ('.implode(', ', $ids).')';
+    }
+
+    /**
+     * Who counts as our own people: the active CS and Tech Support team on their page plus BOTTELE_TEAM_USER_IDS / BOTTELE_TEAM_USERNAMES.
+     *
+     * @return array{ids: array<string, true>, usernames: array<string, true>}
+     */
+    public static function team(): array
+    {
+        $people = BotPersonnel::query()->active()->get(['telegram_user_id', 'telegram_username']);
+        $ids = $people->pluck('telegram_user_id')->merge((array) config('bottele.team_user_ids'));
+        $usernames = $people->pluck('telegram_username')->merge((array) config('bottele.team_usernames'));
+
+        return [
+            'ids' => $ids->filter()->mapWithKeys(fn ($id) => [(string) $id => true])->all(),
+            'usernames' => $usernames->filter()->mapWithKeys(fn ($u) => [strtolower(ltrim((string) $u, '@')) => true])->all(),
+        ];
+    }
+
+    /** @param array{ids: array<string, true>, usernames: array<string, true>} $team from team() */
+    public static function isTeam(array $team, mixed $userId, ?string $username): bool
+    {
+        return isset($team['ids'][(string) $userId]) || ((string) $username !== '' && isset($team['usernames'][strtolower($username)]));
     }
 
     /** t.me link of a message in a supergroup (chat id -100…); null for any other chat, which has none. */

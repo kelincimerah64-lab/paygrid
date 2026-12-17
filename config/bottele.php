@@ -47,6 +47,9 @@ return [
     'team_user_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_TEAM_USER_IDS'))))),
     'team_usernames' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_TEAM_USERNAMES'))))),
 
+    // Comma-separated user ids (the CS Lead and the Tech Lead) that get the report at the end of every CS shift; empty = off.
+    'shift_report_chat_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('BOTTELE_SHIFT_REPORT_CHAT_IDS'))))),
+
     // Start time (WIB) of CS shift 1, 2 and 3; each shift ends where the next one starts.
     'cs_shift_starts' => array_map('trim', explode(',', (string) env('BOTTELE_CS_SHIFT_STARTS', '08:00,15:00,23:00'))),
     // How many people each shift needs (Koh Michael: 6, 8, 6); the "CS & Tech Support" page counts coverage against it.
