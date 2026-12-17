@@ -104,6 +104,21 @@ class BalanceReportTest extends TestCase
         $this->get(route('center-support.tickets'))->assertSee(route('center-support.balance-report'));
     }
 
+    public function test_the_accounts_of_the_grouped_report_get_the_short_names_koh_michael_chose(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-09 16:00:00', 'Asia/Jakarta')->timezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        foreach (['Kitatrust', 'HG Disburse', 'HG - Artageto', 'HG - Magnetopay', 'HG- Trustglobalpay'] as $i => $account) {
+            BalanceReportLine::query()->create(['message_id' => 'g', 'account' => $account, 'amount' => 1000 + $i, 'reported_at' => $at]);
+        }
+        $this->actingAs($this->csPusat());
+
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))
+            ->assertOk()
+            ->assertSeeInOrder(['KT', 'HG DIS', 'AG', 'MAG', 'TGP'])
+            ->assertDontSee('KITATRUST')
+            ->assertDontSee('HG DISBURSE');
+    }
+
     public function test_the_newest_report_of_the_day_is_on_top(): void
     {
         $this->actingAs($this->csPusat());

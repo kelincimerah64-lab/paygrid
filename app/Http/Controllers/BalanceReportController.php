@@ -20,6 +20,14 @@ class BalanceReportController extends Controller
         'durpay' => ['DurianPay', null],
         'magneto hg-amin' => ['MAGNETO', null],
         'tgp' => ['TGP', 'Trust GlobalPay'],
+        // The grouped Inacash / Billway report; Koh Michael picked these short names.
+        'kitatrust' => ['KT', 'Kitatrust'],
+        'hg disburse' => ['HG DIS', 'HG Disburse'],
+        'hg - artageto' => ['AG', 'Artageto'],
+        'hg - magnetopay' => ['MAG', 'Magnetopay'],
+        'hg- trustglobalpay' => ['TGP', 'Trust GlobalPay'],
+        'hg - trustglobalpay' => ['TGP', 'Trust GlobalPay'],
+
     ];
 
     // Names of the services as Koh Michael wants them shown; the stored text stays as the CS wrote it.
