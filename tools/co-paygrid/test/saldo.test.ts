@@ -38,6 +38,42 @@ test('a balance report gives its time and one amount per account, whatever the b
   });
 });
 
+test('the grouped "Inacash / Billway" report reads every balance, a service whose name has a colon, and a lowercase "pic :" tagged with a mention', () => {
+  const report = parseBalanceReport(`DAILY BALANCE & SERVICE MONITORING
+
+Update Pukul: 16.00
+Tanggal:09/12/2026
+
+1. Balance Monitoring (Inacash)
+•Nobu E-wallet: Rp 11.038.442.645
+•Kitatrust : 41.051.575.201
+
+1. Balance Monitoring (Billway)
+•HG Disburse: Rp 136,500,800,051
+
+1. Service Cash in & Cash Out (Inacash)
+•WD Jalur Nobu (inacash): BIFAST, RTOL, Ewallet : AMAN
+•QRIS Nobu : AMAN
+
+1. Service Cash in & Cash Out (Billway)
+•QRIS Nobu: AMAN
+
+pic : @\u2068CS INA Gordon\u2069
+`)!;
+
+  assert.deepEqual(report.lines, [
+    { account: 'Nobu E-wallet', amount: 11038442645 },
+    { account: 'Kitatrust', amount: 41051575201 },
+    { account: 'HG Disburse', amount: 136500800051 },
+  ]);
+  assert.deepEqual(report.services, [
+    { name: 'WD Jalur Nobu (inacash): BIFAST, RTOL, Ewallet', status: 'AMAN' },
+    { name: 'QRIS Nobu (Inacash)', status: 'AMAN' },
+    { name: 'QRIS Nobu (Billway)', status: 'AMAN' },
+  ]);
+  assert.equal(report.pic, '@CS INA Gordon');
+});
+
 test('other chat is not a report: no header, or a header without amounts', () => {
   assert.equal(parseBalanceReport('Saldo Durpay : Rp 5.000'), null);
   assert.equal(parseBalanceReport('Berikut update saldo saat ini pukul 14.14: belum ada'), null);
