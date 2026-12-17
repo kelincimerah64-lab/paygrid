@@ -30,6 +30,18 @@ class BalanceReportController extends Controller
 
     ];
 
+    /** account name (lower case) => the heading its column sits under; accounts not listed have none and come last. */
+    private const ACCOUNT_GROUPS = [
+        'nobu e-wallet' => 'Inacash',
+        'nobu ovb (bi-fast & rtol)' => 'Inacash',
+        'kitatrust' => 'Inacash',
+        'hg disburse' => 'Billway',
+        'hg - artageto' => 'Billway',
+        'hg - magnetopay' => 'Billway',
+        'hg- trustglobalpay' => 'Billway',
+        'hg - trustglobalpay' => 'Billway',
+    ];
+
     // Names of the services as Koh Michael wants them shown; the stored text stays as the CS wrote it.
     private const SERVICE_LABELS = [
         'wd jalur ina' => 'WD INA',
@@ -37,6 +49,11 @@ class BalanceReportController extends Controller
         'qris inacash' => 'QRIS INA',
         'qris billway' => 'QRIS BILL',
         'qris nobu' => 'QRIS NOBU',
+        // The grouped report: the same service under Inacash and under Billway.
+        'wd jalur nobu (inacash): bifast, rtol, ewallet' => 'WDN INA',
+        'qris nobu (inacash)' => 'QRN INA',
+        'wd jalur nobu (billway): bifast, rtol, ewallet' => 'WDN BILL',
+        'qris nobu (billway)' => 'QRN BILL',
     ];
 
     public function index(Request $request): View
@@ -50,7 +67,21 @@ class BalanceReportController extends Controller
             ->orderBy('reported_at')->orderBy('id')
             ->get();
 
-        $accounts = $lines->pluck('account')->unique()->values();
+        // Inacash columns, then Billway, then the rest; inside each the order of the day's first report.
+        $group = fn (string $account): string => self::ACCOUNT_GROUPS[mb_strtolower($account)] ?? '';
+        $accounts = $lines->pluck('account')->unique()
+            ->sortBy(fn (string $account): int => ['Inacash' => 0, 'Billway' => 1, '' => 2][$group($account)])->values();
+        // The heading over each run of columns: [label, how many columns].
+        $groups = $accounts->reduce(function (array $runs, string $account) use ($group): array {
+            $label = $group($account);
+            if ($runs !== [] && end($runs)[0] === $label) {
+                $runs[array_key_last($runs)][1]++;
+            } else {
+                $runs[] = [$label, 1];
+            }
+
+            return $runs;
+        }, []);
 
         return view('paygrid.cs-pusat-saldo', [
             // Header of each account column, as Koh Michael wants it: the short name, and under it the full name.
@@ -65,6 +96,7 @@ class BalanceReportController extends Controller
             // Koh Michael: service status, notes and PIC go in a second tab.
             'tab' => $request->query('tab') === 'status' ? 'status' : 'saldo',
             'accounts' => $accounts,
+            'groups' => $groups,
             // Newest report first (Koh Michael); the account columns keep the order of the day's first report.
             'reports' => $lines->groupBy('message_id')->reverse(),
             'details' => BalanceReport::query()->whereIn('message_id', $lines->pluck('message_id')->unique())->get()->keyBy('message_id'),

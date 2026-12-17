@@ -119,6 +119,27 @@ class BalanceReportTest extends TestCase
             ->assertDontSee('HG DISBURSE');
     }
 
+    public function test_the_columns_sit_under_inacash_and_billway_and_the_services_get_koh_michael_labels(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-09 16:00:00', 'Asia/Jakarta')->timezone(config('app.timezone'))->format('Y-m-d H:i:s');
+        // Billway account first on purpose: the Inacash columns still come first.
+        foreach (['HG Disburse', 'Kitatrust', 'Durpay'] as $i => $account) {
+            BalanceReportLine::query()->create(['message_id' => 'g', 'account' => $account, 'amount' => 1000 + $i, 'reported_at' => $at]);
+        }
+        BalanceReport::query()->create(['message_id' => 'g', 'services' => [
+            ['name' => 'WD Jalur Nobu (inacash): BIFAST, RTOL, Ewallet', 'status' => 'AMAN'],
+            ['name' => 'QRIS Nobu (Inacash)', 'status' => 'AMAN'],
+            ['name' => 'WD Jalur Nobu (Billway): BIFAST, RTOL, Ewallet', 'status' => 'AMAN'],
+            ['name' => 'QRIS Nobu (Billway)', 'status' => 'AMAN'],
+        ]]);
+        $this->actingAs($this->csPusat());
+
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09']))
+            ->assertOk()->assertSeeInOrder(['Inacash', 'Billway', 'KT', 'HG DIS', 'DurianPay']);
+        $this->get(route('center-support.balance-report', ['date' => '2026-12-09', 'tab' => 'status']))
+            ->assertOk()->assertSeeInOrder(['WDN INA', 'QRN INA', 'WDN BILL', 'QRN BILL']);
+    }
+
     public function test_the_newest_report_of_the_day_is_on_top(): void
     {
         $this->actingAs($this->csPusat());

@@ -23,6 +23,12 @@
     <div class="table-wrap">
         <table class="table qris-table">
             <thead>
+                @if($tab === 'saldo' && collect($groups)->contains(fn ($run) => $run[0] !== ''))
+                    <tr>
+                        <th colspan="3"></th>
+                        @foreach($groups as [$label, $span])<th colspan="{{ $span }}" style="text-align:center">{{ $label }}</th>@endforeach
+                    </tr>
+                @endif
                 <tr>
                     <th>DATE</th>
                     <th>Update Time</th>
